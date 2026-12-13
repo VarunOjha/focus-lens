@@ -7,14 +7,22 @@ FOCUS Lens checks each file against the FOCUS specification, loads it into a Pos
 serves a dashboard that also tells you which of its own numbers the data can support. It runs entirely on fixed rules:
 no AI service is involved at any point.
 
-![Pulse segment for the FOCUS sample dataset](docs/screenshots/pulse.png)
+![Walkthrough: datasets, spend, breakdown, anomalies, a caution explained, data health](docs/walkthrough.gif)
 
 ## Quick start
 
+Try it with the public FOCUS sample (downloads 214 MB, 5.5 million rows):
+
 ```bash
 git clone https://github.com/VarunOjha/focus-lens && cd focus-lens
+scripts/lens.sh demo             # Windows PowerShell: scripts\lens.ps1 demo
+```
+
+Or use your own FOCUS exports:
+
+```bash
 mkdir data/my-company && cp /path/to/your/*.parquet data/my-company/
-scripts/lens.sh start            # Windows PowerShell: scripts\lens.ps1 start
+scripts/lens.sh start
 ```
 
 Open http://localhost:8642. The first start builds the image, which takes a few minutes. Files are validated and loaded in
@@ -156,13 +164,13 @@ Changing the checks or the tables? Raise `SCHEMA_VERSION` in `backend/lens/db.py
 | Multi-day charges | A charge is counted on the day its charge period starts. |
 | Resources and tags | The 300 costliest resources and the 200 largest values per tag key are kept per file. |
 | Overlapping files | Two files holding the same charges are counted twice; the combined dashboard warns when providers and dates overlap. |
-| Demo command | Needs the sample file published as a release asset; until then, add your own datasets. |
 | Windows | `scripts/lens.ps1` mirrors `lens.sh` but has not yet been run on Windows. |
 
 ## Sample data
 
 The screenshots use the [FOCUS Sample Data](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS-Sample-Data) (FOCUS 1.0),
-published by the FinOps Foundation under CC BY 4.0, converted from CSV to a single Parquet file. FOCUS Lens flags that
+published by the FinOps Foundation under CC BY 4.0, converted from CSV to a single Parquet file. The `demo` command
+downloads that file from this repository's [demo-data-v1 release](https://github.com/VarunOjha/focus-lens/releases/tag/demo-data-v1). FOCUS Lens flags that
 file's own quirks, including `EffectiveCost` rounded to whole dollars for AWS and Oracle.
 
 ## License
