@@ -132,6 +132,12 @@ def load_file(file_id: int) -> None:
             save_report(file_id, unreadable)
             set_state(file_id, status="rejected", step=None, focus_version=None, error="Not a readable Parquet file")
             return
+        if aside := checks.other_dataset(types):
+            report = checks.Report(version="")
+            report.add(aside)
+            save_report(file_id, report)
+            set_state(file_id, status="rejected", step=None, focus_version=None, error=aside.title)
+            return
         ruleset = rules.load(rules.detect_version(set(types)))
 
         set_state(file_id, step=f"Checking against FOCUS {ruleset.version}")

@@ -26,7 +26,8 @@
   },
   "keyvalue": {
     "matches": [
-      "Key-Value Format"
+      "Key-Value Format",
+      "JSON Object Format"
     ],
     "pattern": "^\\{[\\s\\S]*\\}$",
     "describe": "a JSON object of keys and values",

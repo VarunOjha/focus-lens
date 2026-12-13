@@ -50,15 +50,21 @@ def workspace_notices(files: list[dict]) -> list[str]:
     versions = sorted({r["focus_version"] for r in files})
     if len(versions) > 1:
         notices.append(f"Files use FOCUS versions {', '.join(versions)}. They are combined on the columns they share.")
-    for index, first in enumerate(files):
-        for second in files[index + 1:]:
-            for a in first["providers"]:
-                for b in second["providers"]:
-                    if a["name"] == b["name"] and a["first_day"] <= b["last_day"] and b["first_day"] <= a["last_day"]:
-                        notices.append(
-                            f"{first['name']} and {second['name']} both hold {a['name']} charges for overlapping dates. "
-                            "If they describe the same account, totals are counted twice."
-                        )
+    overlaps = [
+        (first["name"], second["name"], a["name"])
+        for index, first in enumerate(files)
+        for second in files[index + 1:]
+        for a in first["providers"]
+        for b in second["providers"]
+        if a["name"] == b["name"] and a["first_day"] <= b["last_day"] and b["first_day"] <= a["last_day"]
+    ]
+    if overlaps:
+        first, second, provider = overlaps[0]
+        more = f" and {len(overlaps) - 1} more pair(s)" if len(overlaps) > 1 else ""
+        notices.append(
+            f"{first} and {second} both hold {provider} charges for overlapping dates{more}. "
+            "If files describe the same accounts, totals are counted twice."
+        )
     return notices
 
 

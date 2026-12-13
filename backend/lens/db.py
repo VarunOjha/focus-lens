@@ -23,8 +23,9 @@ def execute(sql: str, params: dict | tuple | None = None) -> None:
         connection.execute(sql, params)
 
 
-# Postgres only caches what is in the data folder, so a schema change drops and reloads it.
-SCHEMA_VERSION = 2
+# Postgres only caches what is in the data folder. Raise this when the tables or the
+# checks change, and every file is validated and loaded again on the next start.
+SCHEMA_VERSION = 3
 
 
 def migrate() -> None:

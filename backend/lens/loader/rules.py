@@ -68,10 +68,14 @@ def load(version: str) -> RuleSet:
 
 
 def detect_version(present: set[str]) -> str:
-    """Pick the newest supported version whose own columns appear in the file."""
+    """Pick the newest supported version that the file has most of the new columns of.
+
+    One or two newer columns do not make a newer file: providers often add
+    columns ahead of the version that standardises them.
+    """
     versions = sorted(config.SUPPORTED_VERSIONS, reverse=True)
     for newer, older in zip(versions, versions[1:]):
         added = load(newer).names - load(older).names
-        if present & added:
+        if len(present & added) * 2 >= len(added):
             return newer
     return versions[-1]

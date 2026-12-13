@@ -22,9 +22,40 @@ def test_clean_file_has_no_errors(focus_file):
     assert report.checks_passed == report.checks_total
 
 
+V1_2_COLUMNS = ("InvoiceId", "BillingAccountType", "SubAccountType", "PricingCurrency", "SkuMeter", "ServiceSubcategory",
+                "CommitmentDiscountUnit")
+V1_3_COLUMNS = ("ServiceProviderName", "HostProviderName", "AllocatedMethodId", "AllocatedResourceId")
+
+
+def text_columns(names):
+    return ", ".join(f"'x' AS {name}" for name in names)
+
+
 def test_version_1_2_is_detected_from_its_columns(focus_file):
-    report = run(focus_file.write(extra="'inv-1' AS InvoiceId"))
+    report = run(focus_file.write(extra=text_columns(V1_2_COLUMNS)))
     assert report.version == "1.2"
+
+
+def test_version_1_3_is_detected_from_its_columns(focus_file):
+    report = run(focus_file.write(extra=text_columns(V1_2_COLUMNS + V1_3_COLUMNS)))
+    assert report.version == "1.3"
+
+
+def test_a_few_newer_columns_do_not_change_the_version(focus_file):
+    report = run(focus_file.write(extra=text_columns(("BillingAccountType", "SubAccountType"))))
+    assert report.version == "1.0"
+    assert "unknown-column" in rule_ids(report, checks.INFO)
+
+
+def test_contract_commitment_files_are_recognised(focus_file):
+    focus_file.session.execute(
+        f"COPY (SELECT 'c-1' AS ContractCommitmentId, 100.0 AS ContractCommitmentCost, 'USD' AS BillingCurrency) "
+        f"TO '{focus_file.path}' (FORMAT parquet)"
+    )
+    types, _ = focus_file.open()
+    issue = checks.other_dataset(types)
+    assert issue.severity == checks.BLOCKER
+    assert "Contract Commitment" in issue.title
 
 
 def test_missing_core_column_blocks_the_load(focus_file):

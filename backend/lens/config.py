@@ -7,7 +7,7 @@ DSN = os.environ.get("LENS_DSN", "dbname=lens user=lens host=/var/run/postgresql
 DUCKDB_MEMORY = os.environ.get("LENS_DUCKDB_MEMORY", "1GB")
 DUCKDB_TEMP = os.environ.get("LENS_DUCKDB_TEMP", "/tmp/lens-duckdb")
 
-SUPPORTED_VERSIONS = ("1.0", "1.2")
+SUPPORTED_VERSIONS = ("1.0", "1.2", "1.3")
 
 # A file loads only if these columns exist and hold usable values.
 CORE_COLUMNS = (

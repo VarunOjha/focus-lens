@@ -139,6 +139,23 @@ def top_values(session: duckdb.DuckDBPyConnection, column: str, condition: str) 
     return [{"value": value, "rows": count} for value, count in rows]
 
 
+OTHER_DATASETS = {"ContractCommitment": "Contract Commitment"}
+
+
+def other_dataset(types: dict[str, str]) -> Issue | None:
+    """FOCUS 1.3 added datasets that are not charges. They are recognised and set aside, not scored."""
+    if "BilledCost" in types:
+        return None
+    for prefix, name in OTHER_DATASETS.items():
+        if any(column.startswith(prefix) for column in types):
+            return Issue(
+                "other-dataset", CONFORMANCE, BLOCKER, f"This is a FOCUS {name} dataset",
+                f"The file holds {name.lower()} records, not charges. FOCUS Lens charts Cost and Usage datasets only.",
+                expected="A FOCUS Cost and Usage dataset, with one row per charge.",
+            )
+    return None
+
+
 def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str], rules: RuleSet) -> Report:
     report = Report(version=rules.version)
     report.row_count = session.execute("SELECT count(*) FROM file").fetchone()[0]

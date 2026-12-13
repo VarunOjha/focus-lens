@@ -62,7 +62,7 @@ missing. Podman works in place of Docker.
 | Step | Detail |
 |---|---|
 | Discover | Every `*.parquet` in the data folder is registered under its dataset. On each start (or **Rescan folder**) new and changed files load, deleted files are dropped. Unchanged files (same checksum) are not reloaded. |
-| Detect version | FOCUS 1.2 if the file has any column added after 1.0, otherwise 1.0. |
+| Detect version | The newest of FOCUS 1.0, 1.2 and 1.3 for which the file has at least half of the columns that version added. A file with only one or two newer columns keeps the older version. |
 | Core check | Seven columns must exist and be usable: `ChargePeriodStart`, `ChargePeriodEnd`, `BilledCost`, `BillingCurrency`, `ProviderName`, `ServiceName`, `ChargeCategory`. A file that fails is **rejected** and not loaded; its issues are still shown. |
 | Conformance checks | Every column of the detected version: presence, data type, nulls, allowed values, and value format. Formats are regular expressions in `backend/lens/rules/formats.json`, for example `^[A-Z]{3}$` for `BillingCurrency`. |
 | Trust checks | Data that conforms but would mislead: `EffectiveCost` rounded to whole units, `ListCost` that does not equal unit price × quantity, days with no rows, too little history, mixed currencies, identical rows. |
@@ -133,7 +133,8 @@ docker exec -it focus-lens psql -U lens -d lens
 
 | Limit | Detail |
 |---|---|
-| FOCUS versions | 1.0 and 1.2. Newer files load, but are checked against 1.2. |
+| FOCUS versions | 1.0, 1.2 and 1.3. Newer files load, but are checked against 1.3. |
+| Dataset types | Cost and Usage only. A FOCUS 1.3 Contract Commitment file is recognised and set aside. |
 | Conformance | The checks cover column-level rules. This is not the official [FOCUS Validator](https://github.com/finopsfoundation/focus_validator) and does not certify conformance. |
 | Currencies | Costs are never converted or added across currencies; pick one in the filter bar. |
 | Multi-day charges | A charge is counted on the day its charge period starts. |
