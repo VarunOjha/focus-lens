@@ -1,7 +1,8 @@
 import { LineBand } from "../charts/LineBand";
 import { SegmentedBar } from "../charts/small";
 import { TimeColumns } from "../charts/TimeColumns";
-import { Async, Empty, Legend, Panel, Stat } from "../components/ui";
+import { SeriesLegend, useSelection } from "../components/controls";
+import { Async, Empty, Panel, Stat } from "../components/ui";
 import { useState } from "react";
 
 import { useApi, type KeyValue } from "../lib/api";
@@ -31,6 +32,8 @@ type Split = "provider" | "category";
 export function Pulse({ view }: { view: View }) {
   const state = useApi<PulseData>(view.path("pulse"));
   const [chosenSplit, setSplit] = useState<Split | null>(null);
+  const shown = useSelection([...view.scope.providers.map((p) => p.name), ...Object.keys(CATEGORY_COLORS)]);
+  const categories = useSelection(Object.keys(CATEGORY_COLORS));
   const metric = METRIC_LABEL[view.filters.metric];
   return (
     <Async state={state}>
@@ -46,6 +49,7 @@ export function Pulse({ view }: { view: View }) {
           for (const row of data.daily) if (row[split] === key) values[index[row.day]] += row.value ?? 0;
           return { key, color: colors[key] ?? OTHER, values };
         });
+        const visible = series.filter((s) => shown.isOn(s.key));
         const totals = days.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0));
         const total = totals.reduce((sum, v) => sum + v, 0);
         const cumulative = totals.reduce<number[]>((acc, v) => [...acc, (acc[acc.length - 1] ?? 0) + v], []);
@@ -66,7 +70,7 @@ export function Pulse({ view }: { view: View }) {
                     note={previous ? `${view.money(previous)} in the ${days.length} days before` : "No earlier data in this selection"} />
               <Stat id="PU-04" label="Usage before credits" value={view.money(usage)}
                     note={credits ? `${view.money(credits)} in credits` : "No credits in range"} />
-              <a href={viewHref(view.files, "anomalies", view.route.query)}>
+              <a href={viewHref(view.dataset, "anomalies", view.route.query)}>
                 <Stat id="PU-05" label="Anomalies" value={count(anomalies)}
                       note={anomalies ? "Open the Anomalies segment" : "None flagged in range"} tone={anomalies ? "danger" : undefined} />
               </a>
@@ -80,8 +84,8 @@ export function Pulse({ view }: { view: View }) {
                        <button type="button" className="button -ml-px" aria-pressed={split === "category"} onClick={() => setSplit("category")}>By charge category</button>
                      </div>
                    }>
-              <div className="mb-3"><Legend items={series.map((s) => ({ label: s.key, color: s.color }))} /></div>
-              <TimeColumns days={days} series={series} format={view.money} marks={marks} height={280} />
+              <div className="mb-3"><SeriesLegend items={series} selection={shown} /></div>
+              <TimeColumns days={days} series={visible} format={view.money} marks={marks} height={280} />
             </Panel>
 
             <div className="grid gap-4 xl:grid-cols-2">
@@ -89,7 +93,7 @@ export function Pulse({ view }: { view: View }) {
                 <LineBand days={days} lines={[{ key: "Running total", color: SERIES[0], values: cumulative, area: true }]} format={view.money} />
               </Panel>
               <Panel id="PU-08" title="Charge categories" question="Usage, purchases, tax, credits and adjustments.">
-                <SegmentedBar format={(v) => view.money(v)}
+                <SegmentedBar format={(v) => view.money(v)} selection={categories}
                               parts={data.categories.map((c) => ({ key: c.key, value: c.value ?? 0, color: CATEGORY_COLORS[c.key] ?? OTHER }))} />
               </Panel>
             </div>

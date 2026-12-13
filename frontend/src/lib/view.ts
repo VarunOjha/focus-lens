@@ -1,11 +1,11 @@
 import { scopeQuery, type Filters, type ScopeInfo } from "./api";
 import { money } from "./format";
-import type { Route } from "./route";
+import type { ViewRoute } from "./route";
 
 /** Everything a segment needs to request and format data for the current selection. */
 export interface View {
-  route: Extract<Route, { page: "view" }>;
-  files: string;
+  route: ViewRoute;
+  dataset: string | null;
   scope: ScopeInfo;
   filters: Filters;
   path: (endpoint: string, extra?: Record<string, string | null | undefined>) => string;
@@ -15,10 +15,10 @@ export interface View {
 export function makeView(route: View["route"], scope: ScopeInfo, filters: Filters): View {
   return {
     route,
-    files: route.files,
+    dataset: route.dataset,
     scope,
     filters,
-    path: (endpoint, extra) => `${endpoint}?${scopeQuery(route.files, filters, extra)}`,
+    path: (endpoint, extra) => `${endpoint}?${scopeQuery(route.dataset, filters, extra)}`,
     money: (value, compact) => money(value, filters.currency, compact),
   };
 }

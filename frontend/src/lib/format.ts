@@ -35,6 +35,13 @@ export function day(iso: string, withYear = false): string {
   return (withYear ? DAY_YEAR : DAY).format(new Date(`${iso}T00:00:00Z`));
 }
 
+const MOMENT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** A timestamp in the viewer's own time zone, for "processed at" labels. */
+export function moment(iso: string): string {
+  return MOMENT.format(new Date(iso));
+}
+
 export function addDays(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);

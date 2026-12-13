@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { BarList } from "../charts/BarList";
+import { AllNone, usePaged, useSelection } from "../components/controls";
 import { Async, Empty, Meter, Panel, Stat } from "../components/ui";
 import { useApi, type KeyValue } from "../lib/api";
 import { count, percent } from "../lib/format";
@@ -12,7 +13,7 @@ interface OwnersData {
   resources: { provider: string; resource_id: string; resource_name: string | null; resource_type: string | null; service_name: string | null; value: number | null; days: number }[];
 }
 
-const VISIBLE_ROWS = 12;
+const PAGE_SIZE = 10;
 
 export function Owners({ view }: { view: View }) {
   const state = useApi<OwnersData>(view.path("owners"));
@@ -38,10 +39,9 @@ export function Owners({ view }: { view: View }) {
             <div className="grid gap-4 xl:grid-cols-2">
               <Panel id="OW-05" title="Cost by sub-account" question="The account, subscription or project each charge belongs to.">
                 <Async state={accounts}>
-                  {({ items }) => view.scope.capabilities.sub_accounts ? (
-                    <BarList items={items.slice(0, VISIBLE_ROWS).map((item) => ({ key: item.key, value: item.value ?? 0 }))}
-                             total={items.reduce((sum, item) => sum + (item.value ?? 0), 0)} format={(v) => view.money(v)} />
-                  ) : <Empty title="No sub-accounts">SubAccountId and SubAccountName are missing or empty.</Empty>}
+                  {({ items }) => view.scope.capabilities.sub_accounts
+                    ? <PagedBars view={view} items={items} />
+                    : <Empty title="No sub-accounts">SubAccountId and SubAccountName are missing or empty.</Empty>}
                 </Async>
               </Panel>
 
@@ -80,35 +80,10 @@ export function Owners({ view }: { view: View }) {
               </Panel>
             )}
 
-            <Panel id="OW-08" title="Most expensive resources" question="Taken from the 300 costliest resources in each file.">
-              {data.resources.length ? (
-                <table className="w-full text-[13px]">
-                  <thead>
-                    <tr className="chrome border-b border-hair text-left">
-                      <th className="py-2 font-normal">Resource</th>
-                      <th className="py-2 font-normal">Type</th>
-                      <th className="py-2 font-normal">Service</th>
-                      <th className="py-2 font-normal">Provider</th>
-                      <th className="py-2 text-right font-normal">Days</th>
-                      <th className="py-2 text-right font-normal">Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.resources.map((resource) => (
-                      <tr key={`${resource.provider}/${resource.resource_id}`} className="border-b border-hair last:border-0">
-                        <td className="max-w-[320px] truncate py-2 font-mono text-xs" title={resource.resource_id}>
-                          {resource.resource_name ?? resource.resource_id}
-                        </td>
-                        <td className="py-2 text-muted">{resource.resource_type ?? "–"}</td>
-                        <td className="py-2 text-muted">{resource.service_name ?? "–"}</td>
-                        <td className="py-2 text-muted">{resource.provider}</td>
-                        <td className="num py-2 text-right">{resource.days}</td>
-                        <td className="num py-2 text-right">{view.money(resource.value)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : <Empty title="No resources">ResourceId is missing or empty in this selection.</Empty>}
+            <Panel id="OW-08" title="Most expensive resources" question="The 100 costliest in this selection, from the 300 kept per file.">
+              {data.resources.length
+                ? <Resources view={view} resources={data.resources} />
+                : <Empty title="No resources">ResourceId is missing or empty in this selection.</Empty>}
             </Panel>
           </div>
         );
@@ -119,15 +94,53 @@ export function Owners({ view }: { view: View }) {
 
 function TagValues({ view, tagKey }: { view: View; tagKey: string }) {
   const state = useApi<KeyValue[]>(view.path("tags", { key: tagKey }));
+  return <Async state={state}>{(values) => <PagedBars key={tagKey} view={view} items={values} />}</Async>;
+}
+
+/** A ranked bar list with tick boxes and page numbers. */
+function PagedBars({ view, items }: { view: View; items: KeyValue[] }) {
+  const selection = useSelection(items.map((item) => item.key));
+  const page = usePaged(items, PAGE_SIZE);
   return (
-    <Async state={state}>
-      {(values) => (
-        <>
-          <BarList items={values.slice(0, VISIBLE_ROWS).map((item) => ({ key: item.key, value: item.value ?? 0 }))}
-                   total={values.reduce((sum, item) => sum + (item.value ?? 0), 0)} format={(v) => view.money(v)} />
-          {values.length > VISIBLE_ROWS && <p className="mt-2 px-2 text-xs text-muted">{values.length - VISIBLE_ROWS} more values not shown</p>}
-        </>
-      )}
-    </Async>
+    <>
+      <div className="mb-2 px-2"><AllNone selection={selection} /></div>
+      <BarList items={page.rows.map((item) => ({ key: item.key, value: item.value ?? 0 }))} format={(v) => view.money(v)} selection={selection} />
+      {page.pager}
+    </>
+  );
+}
+
+function Resources({ view, resources }: { view: View; resources: OwnersData["resources"] }) {
+  const page = usePaged(resources, PAGE_SIZE);
+  return (
+    <>
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="chrome border-b border-hair text-left">
+            <th className="py-2 font-normal">Resource</th>
+            <th className="py-2 font-normal">Type</th>
+            <th className="py-2 font-normal">Service</th>
+            <th className="py-2 font-normal">Provider</th>
+            <th className="py-2 text-right font-normal">Days</th>
+            <th className="py-2 text-right font-normal">Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map((resource) => (
+            <tr key={`${resource.provider}/${resource.resource_id}`} className="border-b border-hair last:border-0">
+              <td className="max-w-[320px] truncate py-2 font-mono text-xs" title={resource.resource_id}>
+                {resource.resource_name ?? resource.resource_id}
+              </td>
+              <td className="py-2 text-muted">{resource.resource_type ?? "–"}</td>
+              <td className="py-2 text-muted">{resource.service_name ?? "–"}</td>
+              <td className="py-2 text-muted">{resource.provider}</td>
+              <td className="num py-2 text-right">{resource.days}</td>
+              <td className="num py-2 text-right">{view.money(resource.value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {page.pager}
+    </>
   );
 }

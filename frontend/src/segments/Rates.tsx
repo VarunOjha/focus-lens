@@ -1,4 +1,5 @@
 import { SegmentedBar, Waterfall } from "../charts/small";
+import { useSelection } from "../components/controls";
 import { Async, Empty, Meter, Panel, Stat } from "../components/ui";
 import { useApi } from "../lib/api";
 import { count, percent } from "../lib/format";
@@ -19,6 +20,7 @@ const savingsRate = (list: number, effective: number) => (list > 0 ? (list - eff
 
 export function Rates({ view }: { view: View }) {
   const state = useApi<RatesData>(view.path("rates"));
+  const pricing = useSelection(["Standard", "Committed", "Dynamic", "Other", "(none)"]);
   const { capabilities } = view.scope;
   if (!capabilities.list || !capabilities.effective) {
     return <Empty title="Rates need list and effective cost">ListCost or EffectiveCost is missing or empty in this selection.</Empty>;
@@ -84,7 +86,7 @@ export function Rates({ view }: { view: View }) {
             <div className="grid gap-4 xl:grid-cols-2">
               <Panel id="RA-07" title="Pricing category mix" question="List cost of usage by how it was priced: standard, committed, dynamic or other.">
                 {capabilities.pricing_categories ? (
-                  <SegmentedBar format={(v) => view.money(v)}
+                  <SegmentedBar format={(v) => view.money(v)} selection={pricing}
                                 parts={data.pricing.map((p) => ({ key: p.key, value: p.list ?? 0, color: pricingColors[p.key] }))} />
                 ) : <Empty title="No pricing categories">PricingCategory is missing or empty.</Empty>}
               </Panel>

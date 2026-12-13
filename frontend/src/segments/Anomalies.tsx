@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { LineBand } from "../charts/LineBand";
+import { SeriesLegend, usePaged, useSelection } from "../components/controls";
 import { Async, Empty, Panel, Stat } from "../components/ui";
 import { useApi, type Anomaly } from "../lib/api";
 import { count, day } from "../lib/format";
@@ -15,7 +16,9 @@ interface SeriesPoint {
   high: number | null;
 }
 
-const VISIBLE_ROWS = 40;
+const PAGE_SIZE = 15;
+const COST = "Daily cost";
+const TYPICAL = "Typical (14-day median)";
 const sliceId = (a: Anomaly) => `${a.file_id}|${a.provider}|${a.service_name}|${a.sub_account}`;
 
 /** "4.2× typical" when there is a baseline to compare with, "new spend" when the slice had none. */
@@ -57,42 +60,7 @@ export function Anomalies({ view }: { view: View }) {
               </Empty>
             ) : (
               <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-                <Panel id="AN-04" title="Ranked by cost impact" question="Each row is one day of one provider, service and sub-account. Click to inspect.">
-                  <table className="w-full text-[13px]">
-                    <thead>
-                      <tr className="chrome border-b border-hair text-left">
-                        <th className="py-2 font-normal">Day</th>
-                        <th className="py-2 font-normal">Service</th>
-                        <th className="py-2 font-normal">Sub-account</th>
-                        <th className="py-2 text-right font-normal">Cost</th>
-                        <th className="py-2 text-right font-normal">Typical</th>
-                        <th className="py-2 text-right font-normal">Impact</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {anomalies.slice(0, VISIBLE_ROWS).map((anomaly) => {
-                        const id = `${sliceId(anomaly)}|${anomaly.day}`;
-                        const active = selected && id === `${sliceId(selected)}|${selected.day}`;
-                        return (
-                          <tr key={id} onClick={() => setChosen(id)} aria-selected={active}
-                              className={`cursor-pointer border-b border-hair last:border-0 hover:bg-well ${active ? "bg-well" : ""}`}>
-                            <td className="num py-2 pl-2">{day(anomaly.day)}</td>
-                            <td className="max-w-[220px] truncate py-2" title={anomaly.service_name ?? ""}>
-                              {anomaly.service_name ?? "(none)"} <span className="text-xs text-faint">{anomaly.provider}</span>
-                            </td>
-                            <td className="max-w-[140px] truncate py-2 text-muted">{anomaly.sub_account ?? "–"}</td>
-                            <td className="num py-2 text-right">{view.money(anomaly.cost)}</td>
-                            <td className="num py-2 text-right text-muted">{view.money(anomaly.baseline)}</td>
-                            <td className={`num py-2 pr-2 text-right ${anomaly.impact > 0 ? "text-danger" : "text-good"}`}>
-                              {anomaly.impact > 0 ? "▲" : "▼"} {view.money(Math.abs(anomaly.impact))}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {anomalies.length > VISIBLE_ROWS && <p className="mt-2 text-xs text-muted">Showing the {VISIBLE_ROWS} largest of {anomalies.length}.</p>}
-                </Panel>
+                <Ranked view={view} anomalies={anomalies} selected={selected} onChoose={setChosen} />
                 {selected && <SliceChart view={view} anomaly={selected} all={anomalies} metric={metric} />}
               </div>
             )}
@@ -103,11 +71,55 @@ export function Anomalies({ view }: { view: View }) {
   );
 }
 
+function Ranked(props: { view: View; anomalies: Anomaly[]; selected: Anomaly | undefined; onChoose: (id: string) => void }) {
+  const { view, selected } = props;
+  const page = usePaged(props.anomalies, PAGE_SIZE);
+  return (
+    <Panel id="AN-04" title="Ranked by cost impact" question="Each row is one day of one provider, service and sub-account. Click to inspect.">
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="chrome border-b border-hair text-left">
+            <th className="py-2 font-normal">Day</th>
+            <th className="py-2 font-normal">Service</th>
+            <th className="py-2 font-normal">Sub-account</th>
+            <th className="py-2 text-right font-normal">Cost</th>
+            <th className="py-2 text-right font-normal">Typical</th>
+            <th className="py-2 text-right font-normal">Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map((anomaly) => {
+            const id = `${sliceId(anomaly)}|${anomaly.day}`;
+            const active = selected && id === `${sliceId(selected)}|${selected.day}`;
+            return (
+              <tr key={id} onClick={() => props.onChoose(id)} aria-selected={active}
+                  className={`cursor-pointer border-b border-hair last:border-0 hover:bg-well ${active ? "bg-well" : ""}`}>
+                <td className="num py-2 pl-2">{day(anomaly.day)}</td>
+                <td className="max-w-[220px] truncate py-2" title={anomaly.service_name ?? ""}>
+                  {anomaly.service_name ?? "(none)"} <span className="text-xs text-faint">{anomaly.provider}</span>
+                </td>
+                <td className="max-w-[140px] truncate py-2 text-muted">{anomaly.sub_account ?? "–"}</td>
+                <td className="num py-2 text-right">{view.money(anomaly.cost)}</td>
+                <td className="num py-2 text-right text-muted">{view.money(anomaly.baseline)}</td>
+                <td className={`num py-2 pr-2 text-right ${anomaly.impact > 0 ? "text-danger" : "text-good"}`}>
+                  {anomaly.impact > 0 ? "▲" : "▼"} {view.money(Math.abs(anomaly.impact))}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {page.pager}
+    </Panel>
+  );
+}
+
 function SliceChart({ view, anomaly, all, metric }: { view: View; anomaly: Anomaly; all: Anomaly[]; metric: string }) {
   const params = new URLSearchParams({ file_id: String(anomaly.file_id), provider: anomaly.provider, metric });
   if (anomaly.service_name) params.set("service_name", anomaly.service_name);
   if (anomaly.sub_account) params.set("sub_account", anomaly.sub_account);
   const state = useApi<SeriesPoint[]>(`anomaly-series?${params}`);
+  const lines = useSelection([COST, TYPICAL]);
   const flagged = new Set(all.filter((a) => sliceId(a) === sliceId(anomaly)).map((a) => a.day));
   return (
     <Panel id="AN-05" title={anomaly.service_name ?? "(no service)"}
@@ -115,14 +127,17 @@ function SliceChart({ view, anomaly, all, metric }: { view: View; anomaly: Anoma
       <Async state={state}>
         {(points) => (
           <>
+            <div className="mb-3">
+              <SeriesLegend selection={lines} items={[{ key: COST, color: SERIES[0] }, { key: TYPICAL, color: "rgb(var(--muted))" }]} />
+            </div>
             <LineBand
               days={points.map((p) => p.day)}
               lines={[
-                { key: "Daily cost", color: SERIES[0], values: points.map((p) => p.cost) },
-                { key: "Typical (14-day median)", color: "rgb(var(--muted))", values: points.map((p) => p.baseline), thin: true },
-              ]}
+                { key: COST, color: SERIES[0], values: points.map((p) => p.cost) },
+                { key: TYPICAL, color: "rgb(var(--muted))", values: points.map((p) => p.baseline), thin: true },
+              ].filter((line) => lines.isOn(line.key))}
               band={{ low: points.map((p) => p.low), high: points.map((p) => p.high), label: "Expected range" }}
-              marks={points.map((p, i) => (flagged.has(p.day) ? i : -1)).filter((i) => i >= 0)}
+              marks={lines.isOn(COST) ? points.map((p, i) => (flagged.has(p.day) ? i : -1)).filter((i) => i >= 0) : []}
               format={view.money}
               height={260}
             />

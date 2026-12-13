@@ -1,9 +1,11 @@
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 
+import { Modal } from "../components/controls";
 import { FilterBar } from "../components/FilterBar";
 import { Async, Caution } from "../components/ui";
-import { readFilters, useApi, type FileCard, type ScopeInfo } from "../lib/api";
-import { viewHref, type Route, type Segment } from "../lib/route";
+import { datasetQuery, readFilters, useApi, type DatasetsResponse, type ScopeInfo } from "../lib/api";
+import { viewHref, type Segment, type ViewRoute } from "../lib/route";
 import { cautionsFor, makeView, type View } from "../lib/view";
 import { Anomalies } from "../segments/Anomalies";
 import { Breakdown } from "../segments/Breakdown";
@@ -12,35 +14,32 @@ import { Owners } from "../segments/Owners";
 import { Pulse } from "../segments/Pulse";
 import { Rates } from "../segments/Rates";
 
-type ViewRoute = Extract<Route, { page: "view" }>;
-
 const TABS: { id: Segment; label: string; question: string; capability: string }[] = [
   { id: "pulse", label: "Pulse", question: "What did we spend, and is it rising?", capability: "Spend overview" },
   { id: "breakdown", label: "Breakdown", question: "Where did the money go?", capability: "Cost analysis" },
   { id: "owners", label: "Owners", question: "Who spent it?", capability: "Allocation" },
   { id: "rates", label: "Rates", question: "Are we paying a good price?", capability: "Rate optimization" },
   { id: "anomalies", label: "Anomalies", question: "What changed unexpectedly?", capability: "Anomaly management" },
-  { id: "health", label: "File health", question: "Can I trust these numbers?", capability: "Data quality" },
+  { id: "health", label: "Data health", question: "Can I trust these numbers?", capability: "Data quality" },
 ];
 
 export function Dashboard({ route }: { route: ViewRoute }) {
-  const files = useApi<{ files: FileCard[] }>("files");
+  const state = useApi<DatasetsResponse>("datasets");
   return (
-    <Async state={files}>
-      {({ files: cards }) => {
-        const selected = route.files === "all" ? cards.filter((f) => f.status === "ready") : cards.filter((f) => String(f.id) === route.files);
-        const title = route.files === "all" ? `All files (${selected.length})` : selected[0]?.name ?? "Unknown file";
-        const explorable = selected.some((file) => file.status === "ready");
+    <Async state={state}>
+      {({ datasets }) => {
+        const selected = route.dataset == null ? datasets : datasets.filter((dataset) => dataset.name === route.dataset);
+        const explorable = selected.some((dataset) => dataset.row_count > 0);
         return (
           <div className="flex flex-col gap-4">
             <div data-ref="DB-01" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <a href="#/" className="chrome flex items-center gap-1 hover:text-ink"><ArrowLeft size={12} aria-hidden /> Files</a>
-              <h1 className="font-mono text-lg font-medium">{title}</h1>
-              {[...new Set(selected.map((f) => f.focus_version).filter(Boolean))].map((version) => (
+              <a href="#/" className="chrome flex items-center gap-1 hover:text-ink"><ArrowLeft size={12} aria-hidden /> Datasets</a>
+              <h1 className="font-mono text-lg font-medium">{route.dataset ?? `All datasets (${selected.length})`}</h1>
+              {[...new Set(selected.flatMap((dataset) => dataset.versions))].map((version) => (
                 <span key={version} className="chip">FOCUS {version}</span>
               ))}
             </div>
-            {explorable ? <Explorer route={route} /> : <FileHealth files={route.files} />}
+            {explorable ? <Explorer route={route} /> : <FileHealth dataset={route.dataset} />}
           </div>
         );
       }}
@@ -49,7 +48,7 @@ export function Dashboard({ route }: { route: ViewRoute }) {
 }
 
 function Explorer({ route }: { route: ViewRoute }) {
-  const scope = useApi<ScopeInfo>(`scope?files=${route.files}`);
+  const scope = useApi<ScopeInfo>(`scope?${datasetQuery(route.dataset)}`);
   return (
     <Async state={scope}>
       {(info) => {
@@ -59,7 +58,7 @@ function Explorer({ route }: { route: ViewRoute }) {
           <div className="flex flex-col gap-4">
             <nav data-ref="DB-02" className="flex flex-wrap gap-2" aria-label="Segments">
               {TABS.map((item) => (
-                <a key={item.id} href={viewHref(route.files, item.id, route.query)} className="button"
+                <a key={item.id} href={viewHref(route.dataset, item.id, route.query)} className="button"
                    aria-current={item.id === route.segment ? "page" : undefined}>
                   {item.label}
                   {item.id !== "health" && cautionsFor(view, item.id).length > 0 && (
@@ -82,20 +81,28 @@ function Explorer({ route }: { route: ViewRoute }) {
   );
 }
 
+interface CautionGroup {
+  title: string;
+  expected: string | null;
+  findings: { where: string; detail: string }[];
+}
+
 function Notices({ view, segment }: { view: View; segment: Segment }) {
+  const [open, setOpen] = useState<CautionGroup | null>(null);
   if (segment === "health") return null;
   const areas = view.filters.metric === "effective" ? ["effective", segment] : [segment];
   const cautions = [...new Set(areas.flatMap((area) => cautionsFor(view, area)))];
   const fileName = (id: number) => view.scope.files.find((file) => file.id === id)?.name ?? "";
 
   // One line per rule: the same finding in several providers or files reads as a single caution.
-  const groups = new Map<string, { title: string; detail: string; where: string[] }>();
+  const groups = new Map<string, CautionGroup>();
   for (const caution of cautions) {
-    const group = groups.get(caution.title) ?? { title: caution.title, detail: caution.detail, where: [] };
-    group.where.push(caution.provider ?? fileName(caution.file_id));
+    const group = groups.get(caution.title) ?? { title: caution.title, expected: caution.expected, findings: [] };
+    group.findings.push({ where: caution.provider ?? fileName(caution.file_id), detail: caution.detail });
     groups.set(caution.title, group);
   }
   if (!groups.size && !view.scope.notices.length) return null;
+  const healthHref = viewHref(view.dataset, "health", view.route.query);
   return (
     <div data-ref="DB-04" className="flex flex-col gap-2">
       {view.scope.notices.map((notice) => <Caution key={notice} title="Combined view">{notice}</Caution>)}
@@ -103,18 +110,28 @@ function Notices({ view, segment }: { view: View; segment: Segment }) {
         <Caution title={`${groups.size} caution${groups.size === 1 ? "" : "s"} for this view`}>
           <ul className="mt-1 flex flex-col gap-1.5">
             {[...groups.values()].map((group) => (
-              <li key={group.title}>
+              <li key={group.title} className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-ink">{group.title}</span>
-                <span className="text-faint"> · {[...new Set(group.where)].join(", ")}</span>
-                <details className="inline">
-                  <summary className="ml-2 inline cursor-pointer underline">why it matters</summary>
-                  <span className="block">{group.detail}</span>
-                </details>
+                <span className="text-faint">{[...new Set(group.findings.map((finding) => finding.where))].join(", ")}</span>
+                <button type="button" className="underline hover:text-ink" onClick={() => setOpen(group)}>Why this matters</button>
               </li>
             ))}
           </ul>
-          <a href={viewHref(view.files, "health", view.route.query)} className="mt-2 inline-block underline">See file health</a>
         </Caution>
+      )}
+      {open && (
+        <Modal title={open.title} onClose={() => setOpen(null)}>
+          <dl className="flex flex-col gap-4 text-[13px]">
+            {open.findings.map((finding, index) => (
+              <div key={index}>
+                <dt className="chrome">Why this matters · {finding.where}</dt>
+                <dd className="mt-1 text-muted">{finding.detail}</dd>
+              </div>
+            ))}
+            {open.expected && <div><dt className="chrome">What conformant data has</dt><dd className="mt-1 text-muted">{open.expected}</dd></div>}
+          </dl>
+          <a href={healthHref} className="button mt-5">Open data health</a>
+        </Modal>
       )}
     </div>
   );
@@ -127,6 +144,6 @@ function SegmentBody({ view, segment }: { view: View; segment: Segment }) {
     case "owners": return <Owners view={view} />;
     case "rates": return <Rates view={view} />;
     case "anomalies": return <Anomalies view={view} />;
-    case "health": return <FileHealth files={view.files} />;
+    case "health": return <FileHealth dataset={view.dataset} />;
   }
 }

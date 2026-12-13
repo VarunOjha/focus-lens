@@ -1,14 +1,20 @@
 import { useState } from "react";
 
 import { CoverageStrip } from "../charts/small";
+import { Select, usePaged } from "../components/controls";
 import { Async, Empty, Meter, Panel, SeverityPill, Stat } from "../components/ui";
-import { useApi, type ColumnReport, type FileCard, type Issue, type Severity } from "../lib/api";
-import { bytes, count, day, daysBetween, percent } from "../lib/format";
+import { datasetQuery, useApi, type ColumnReport, type DatasetFile, type Issue, type ProviderSummary, type Severity } from "../lib/api";
+import { bytes, count, day, daysBetween, moment, percent } from "../lib/format";
 
-interface HealthFile extends Omit<FileCard, "issue_counts" | "spark"> {
+interface HealthFile extends DatasetFile {
   columns: ColumnReport[];
   table_name: string | null;
+  providers: ProviderSummary[];
+  checks_total: number | null;
+  checks_passed: number | null;
 }
+
+const ISSUES_PER_PAGE = 8;
 
 interface HealthData {
   files: HealthFile[];
@@ -31,8 +37,8 @@ const COLUMN_STYLE = {
   missing: "border-dashed border-line text-faint",
 };
 
-export function FileHealth({ files }: { files: string }) {
-  const state = useApi<HealthData>(`file-health?files=${files}`);
+export function FileHealth({ dataset }: { dataset: string | null }) {
+  const state = useApi<HealthData>(`file-health?${datasetQuery(dataset)}`);
   const [chosen, setChosen] = useState<number | null>(null);
   return (
     <Async state={state}>
@@ -43,16 +49,17 @@ export function FileHealth({ files }: { files: string }) {
         const score = file.checks_total ? (file.checks_passed ?? 0) / file.checks_total : 0;
         return (
           <div className="flex flex-col gap-4">
-            {data.files.length > 1 && (
-              <div data-ref="FH-01" className="flex flex-wrap items-center gap-2">
-                <span className="chrome">File</span>
-                {data.files.map((f) => (
-                  <button key={f.id} type="button" className="button normal-case tracking-normal" aria-pressed={f.id === file.id} onClick={() => setChosen(f.id)}>
-                    {f.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div data-ref="FH-01" className="flex flex-wrap items-center gap-3">
+              {data.files.length > 1 ? (
+                <Select label="File" value={String(file.id)} onChange={(id) => setChosen(Number(id))}
+                        options={data.files.map((f) => ({ value: String(f.id), label: f.name }))} />
+              ) : (
+                <span className="font-mono text-[13px]">{file.name}</span>
+              )}
+              <span className="text-xs text-muted">
+                {data.files.length} file{data.files.length === 1 ? "" : "s"} in this selection. Each file is checked on its own.
+              </span>
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div data-ref="FH-02" className="card px-4 py-3">
@@ -65,20 +72,16 @@ export function FileHealth({ files }: { files: string }) {
                     note={`Errors ${tally("blocker") + tally("error")} · warnings ${tally("warning")} · notes ${tally("info")}`}
                     tone={tally("blocker") + tally("error") ? "danger" : undefined} />
               <Stat id="FH-04" label="Rows" value={count(file.row_count)} note={`${bytes(file.size_bytes)} Parquet`} />
-              <Stat id="FH-05" label={file.status === "ready" ? "Loaded" : "Not loaded"}
+              <Stat id="FH-05" label={file.status === "ready" ? "Processed" : "Not loaded"}
                     value={file.status === "ready" ? `${(file.load_seconds ?? 0).toFixed(1)} s` : "–"}
-                    note={file.status === "ready" ? `Postgres table raw.${file.table_name}` : file.error ?? ""}
+                    note={file.status === "ready" ? `${file.loaded_at ? moment(file.loaded_at) : ""} · table raw.${file.table_name}` : file.error ?? ""}
                     tone={file.status === "ready" ? undefined : "danger"} />
             </div>
 
             {file.status === "ready" && <Readiness issues={issues} />}
 
             <Panel id="FH-07" title="Issues" question="Conformance issues compare the file with the FOCUS specification. Trust issues are data that conforms but would mislead.">
-              {issues.length ? (
-                <ul className="flex flex-col">
-                  {issues.map((issue) => <IssueRow key={issue.id} issue={issue} />)}
-                </ul>
-              ) : <Empty title="No issues found" />}
+              {issues.length ? <IssueList key={file.id} issues={issues} /> : <Empty title="No issues found" />}
             </Panel>
 
             <Panel id="FH-08" title="Columns" question={`Every FOCUS ${file.focus_version} column: present, present with an issue, or missing.`}>
@@ -152,6 +155,18 @@ function Readiness({ issues }: { issues: Issue[] }) {
   );
 }
 
+function IssueList({ issues }: { issues: Issue[] }) {
+  const page = usePaged(issues, ISSUES_PER_PAGE);
+  return (
+    <>
+      <ul className="flex flex-col">
+        {page.rows.map((issue) => <IssueRow key={issue.id} issue={issue} />)}
+      </ul>
+      {page.pager}
+    </>
+  );
+}
+
 function IssueRow({ issue }: { issue: Issue }) {
   const share = issue.affected_rows != null && issue.total_rows ? issue.affected_rows / issue.total_rows : null;
   return (
@@ -166,6 +181,12 @@ function IssueRow({ issue }: { issue: Issue }) {
           {issue.provider && <span className="ml-2 font-normal text-muted">{issue.provider}</span>}
         </div>
         <p className="mt-1 text-[13px] text-muted">{issue.detail}</p>
+        {issue.expected && (
+          <p className="mt-1.5 text-[13px]">
+            <span className="chrome mr-2">Expected</span>
+            {issue.expected}
+          </p>
+        )}
         {issue.examples.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {issue.examples.map((example, index) => (
@@ -180,7 +201,7 @@ function IssueRow({ issue }: { issue: Issue }) {
         {issue.affected_rows != null && (
           <>
             <div className="num text-[13px]">{count(issue.affected_rows)} rows</div>
-            {share != null && <div className="num text-xs text-muted">{percent(share, share < 0.01 ? 2 : 0)} of file</div>}
+            {share != null && <div className="num text-xs text-muted">{share < 0.0001 ? "under 0.01%" : percent(share, share < 0.01 ? 2 : 0)} of file</div>}
           </>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { addDays } from "./format";
-import type { Route } from "./route";
+import type { ViewRoute } from "./route";
 
 export type Severity = "blocker" | "error" | "warning" | "info";
 export type Metric = "billed" | "effective" | "list";
@@ -15,25 +15,40 @@ export interface ProviderSummary {
   effective?: number | null;
 }
 
-export interface FileCard {
+export type FileStatus = "pending" | "loading" | "ready" | "rejected" | "failed";
+
+export interface DatasetFile {
   id: number;
   name: string;
-  status: "pending" | "loading" | "ready" | "rejected" | "failed";
+  status: FileStatus;
   step: string | null;
   error: string | null;
   size_bytes: number;
   focus_version: string | null;
   row_count: number | null;
-  providers: ProviderSummary[];
-  currencies: string[];
+  load_seconds: number | null;
+  loaded_at: string | null;
   period_start: string | null;
   period_end: string | null;
-  checks_total: number | null;
-  checks_passed: number | null;
-  capabilities: Record<string, boolean>;
-  load_seconds: number | null;
+}
+
+/** A folder of Parquet files in the data folder, or one loose file. */
+export interface Dataset {
+  name: string;
+  status: "loading" | "ready" | "rejected";
+  files: DatasetFile[];
+  providers: { name: string; billed: number }[];
+  currencies: string[];
+  row_count: number;
+  first_day: string | null;
+  last_day: string | null;
+  versions: string[];
   issue_counts: Partial<Record<Severity, number>>;
-  spark: number[];
+}
+
+export interface DatasetsResponse {
+  datasets: Dataset[];
+  loading: boolean;
 }
 
 export interface ColumnReport {
@@ -56,6 +71,7 @@ export interface Issue {
   provider: string | null;
   title: string;
   detail: string;
+  expected: string | null;
   affected_rows: number | null;
   total_rows: number | null;
   examples: { value: string | null; rows?: number }[];
@@ -63,14 +79,14 @@ export interface Issue {
 }
 
 export interface ScopeInfo {
-  files: { id: number; name: string; focus_version: string }[];
+  files: { id: number; name: string; dataset: string; focus_version: string }[];
   first_day: string;
   last_day: string;
   providers: ProviderSummary[];
   currencies: string[];
   currency: string;
   capabilities: Record<string, boolean>;
-  cautions: Pick<Issue, "file_id" | "rule_id" | "severity" | "provider" | "title" | "detail" | "affects">[];
+  cautions: Pick<Issue, "file_id" | "rule_id" | "severity" | "provider" | "title" | "detail" | "expected" | "affects">[];
   notices: string[];
 }
 
@@ -118,7 +134,7 @@ export const RANGES = [
 ] as const;
 
 /** Preset ranges count back from the last day of data, not from today. */
-export function readFilters(route: Extract<Route, { page: "view" }>, scope: ScopeInfo): Filters {
+export function readFilters(route: ViewRoute, scope: ScopeInfo): Filters {
   const query = route.query;
   const range = query.get("range") ?? DEFAULT_RANGE;
   const preset = RANGES.find((r) => r.id === range);
@@ -142,14 +158,18 @@ export function readFilters(route: Extract<Route, { page: "view" }>, scope: Scop
   };
 }
 
-export function scopeQuery(files: string, filters: Filters, extra: Record<string, string | null | undefined> = {}): string {
+export function datasetQuery(dataset: string | null): string {
+  return dataset == null ? "" : `dataset=${encodeURIComponent(dataset)}`;
+}
+
+export function scopeQuery(dataset: string | null, filters: Filters, extra: Record<string, string | null | undefined> = {}): string {
   const query = new URLSearchParams({
-    files,
     start: filters.start,
     end: filters.end,
     metric: filters.metric,
     currency: filters.currency,
   });
+  if (dataset != null) query.set("dataset", dataset);
   if (filters.providers.length) query.set("providers", filters.providers.join(","));
   for (const [key, value] of Object.entries(extra)) if (value) query.set(key, value);
   return query.toString();

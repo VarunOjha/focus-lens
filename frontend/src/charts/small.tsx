@@ -1,3 +1,4 @@
+import { AllNone, Checkbox, type Selection } from "../components/controls";
 import { percent } from "../lib/format";
 
 export interface Part {
@@ -6,30 +7,37 @@ export interface Part {
   color: string;
 }
 
-/** One bar split into its positive parts, with every part (including negatives) listed underneath. */
-export function SegmentedBar({ parts, format }: { parts: Part[]; format: (value: number) => string }) {
-  const positive = parts.filter((part) => part.value > 0);
+/** One bar split into its positive parts, with every part listed underneath. Unticked parts leave the bar. */
+export function SegmentedBar({ parts, format, selection }: { parts: Part[]; format: (value: number) => string; selection: Selection }) {
+  const positive = parts.filter((part) => part.value > 0 && selection.isOn(part.key));
   const total = positive.reduce((sum, part) => sum + part.value, 0);
   return (
     <div>
-      <div className="flex h-3.5 gap-0.5" role="img" aria-label="Share of total">
+      <div className="flex h-3.5 gap-0.5 rounded-[2px] bg-well" role="img" aria-label="Share of total">
         {positive.map((part) => (
           <div key={part.key} className="h-full rounded-[2px]" title={`${part.key}: ${format(part.value)}`}
                style={{ width: `${(part.value / total) * 100}%`, background: part.color, minWidth: 2 }} />
         ))}
       </div>
-      <table className="mt-3 w-full text-[13px]">
+      <div className="mt-3"><AllNone selection={selection} /></div>
+      <table className="mt-1 w-full text-[13px]">
         <tbody>
-          {parts.map((part) => (
-            <tr key={part.key} className="border-b border-hair last:border-0">
-              <td className="py-1.5">
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-[2px] align-middle" style={{ background: part.color }} aria-hidden />
-                {part.key}
-              </td>
-              <td className="num py-1.5 text-right">{format(part.value)}</td>
-              <td className="num w-14 py-1.5 text-right text-xs text-muted">{part.value > 0 ? percent(part.value / total) : ""}</td>
-            </tr>
-          ))}
+          {parts.map((part) => {
+            const on = selection.isOn(part.key);
+            return (
+              <tr key={part.key} className="border-b border-hair last:border-0">
+                <td className="py-1.5">
+                  <button type="button" aria-pressed={on} onClick={() => selection.toggle(part.key)}
+                          className={`flex items-center gap-2 ${on ? "" : "text-faint line-through"}`}>
+                    <Checkbox on={on} color={part.color} />
+                    {part.key}
+                  </button>
+                </td>
+                <td className={`num py-1.5 text-right ${on ? "" : "text-faint"}`}>{format(part.value)}</td>
+                <td className="num w-14 py-1.5 text-right text-xs text-muted">{on && part.value > 0 ? percent(part.value / total) : ""}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
