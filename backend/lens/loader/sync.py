@@ -8,6 +8,8 @@ import threading
 import time
 from pathlib import Path
 
+import duckdb
+
 from .. import config, db
 from . import checks, rollups, rules, source
 
@@ -99,7 +101,15 @@ def load_file(file_id: int) -> None:
     session = source.open_session()
     try:
         set_state(file_id, status="loading", step="Reading columns")
-        types = source.describe(session, path)
+        try:
+            types = source.describe(session, path)
+        except duckdb.Error:
+            unreadable = checks.Report(version="")
+            unreadable.add(checks.Issue("file-unreadable", checks.CONFORMANCE, checks.BLOCKER, "Not a readable Parquet file",
+                                        "The file could not be opened as Parquet. It may be truncated or in another format."))
+            save_report(file_id, unreadable)
+            set_state(file_id, status="rejected", step=None, focus_version=None, error="Not a readable Parquet file")
+            return
         ruleset = rules.load(rules.detect_version(set(types)))
 
         set_state(file_id, step=f"Checking against FOCUS {ruleset.version}")
