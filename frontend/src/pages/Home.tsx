@@ -99,8 +99,14 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
         </span>
         {dataset.row_count > 0 && (
           <span className="text-right">
-            <span className="num block text-lg font-medium leading-none">{money(billed, dataset.currencies[0] ?? "USD")}</span>
-            <span className="chrome mt-1 block">billed</span>
+            {dataset.currencies.length > 1 ? (
+              <span className="chrome block">{dataset.currencies.join(" + ")}, not added</span>
+            ) : (
+              <>
+                <span className="num block text-lg font-medium leading-none">{money(billed, dataset.currencies[0] ?? "USD")}</span>
+                <span className="chrome mt-1 block">billed</span>
+              </>
+            )}
           </span>
         )}
         {openable && <ArrowRight size={16} className="text-faint transition-transform group-hover:translate-x-1 group-hover:text-ink" aria-hidden />}
@@ -113,7 +119,10 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
       {openable
         ? <a href={viewHref(dataset.name, dataset.row_count > 0 ? "pulse" : "health")} className={`${headClass} hover:bg-well`}>{head}</a>
         : <div className={headClass}>{head}</div>}
-      <table data-ref="HM-04" className="w-full border-t border-hair text-[13px]">
+      <table data-ref="HM-04" className="w-full table-fixed border-t border-hair text-[13px]">
+        <colgroup>
+          <col className="w-[30%]" /><col className="w-[30%]" /><col className="w-[10%]" /><col className="w-[8%]" /><col className="w-[22%]" />
+        </colgroup>
         <thead>
           <tr className="chrome text-left">
             <th className="py-2 pl-5 font-normal">File</th>
