@@ -1,0 +1,35 @@
+{
+  "currency": {
+    "matches": [
+      "Currency Format",
+      "Currency Code Format"
+    ],
+    "pattern": "^[A-Z]{3}$",
+    "describe": "a three-letter ISO 4217 currency code in capitals",
+    "example": "USD"
+  },
+  "datetime": {
+    "matches": [
+      "Date/Time Format"
+    ],
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+    "describe": "an ISO 8601 date and time in UTC",
+    "example": "2024-09-01T00:00:00Z"
+  },
+  "numeric": {
+    "matches": [
+      "Numeric Format"
+    ],
+    "pattern": "^-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?$",
+    "describe": "a plain number with no currency symbol or thousands separator",
+    "example": "1234.56"
+  },
+  "keyvalue": {
+    "matches": [
+      "Key-Value Format"
+    ],
+    "pattern": "^\\{[\\s\\S]*\\}$",
+    "describe": "a JSON object of keys and values",
+    "example": "{\"team\": \"data\"}"
+  }
+}

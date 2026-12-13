@@ -9,6 +9,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -18,6 +19,7 @@
       "nullable": false,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "0.5"
     },
     {
@@ -27,6 +29,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -36,6 +39,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -45,6 +49,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.2"
     },
     {
@@ -54,6 +59,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "Currency Format",
       "introduced": "0.5"
     },
     {
@@ -63,6 +69,7 @@
       "nullable": false,
       "type": "date/time",
       "allowed": [],
+      "format": "Date/Time Format",
       "introduced": "0.5"
     },
     {
@@ -72,6 +79,7 @@
       "nullable": false,
       "type": "date/time",
       "allowed": [],
+      "format": "Date/Time Format",
       "introduced": "0.5"
     },
     {
@@ -81,6 +89,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.1"
     },
     {
@@ -93,6 +102,7 @@
         "Used",
         "Unused"
       ],
+      "format": "Allowed Values",
       "introduced": "1.1"
     },
     {
@@ -108,6 +118,7 @@
         "Credit",
         "Adjustment"
       ],
+      "format": "Allowed values",
       "introduced": "0.5"
     },
     {
@@ -119,6 +130,7 @@
       "allowed": [
         "Correction"
       ],
+      "format": "Allowed values",
       "introduced": "1.0"
     },
     {
@@ -128,6 +140,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -141,6 +154,7 @@
         "Recurring",
         "Usage-Based"
       ],
+      "format": "Allowed values",
       "introduced": "1.0-preview"
     },
     {
@@ -150,6 +164,7 @@
       "nullable": false,
       "type": "date/time",
       "allowed": [],
+      "format": "Date/Time Format",
       "introduced": "0.5"
     },
     {
@@ -159,6 +174,7 @@
       "nullable": false,
       "type": "date/time",
       "allowed": [],
+      "format": "Date/Time Format",
       "introduced": "0.5"
     },
     {
@@ -171,6 +187,7 @@
         "Spend",
         "Usage"
       ],
+      "format": "Allowed Values",
       "introduced": "1.0-preview"
     },
     {
@@ -180,6 +197,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -189,6 +207,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -198,6 +217,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.1"
     },
     {
@@ -210,6 +230,7 @@
         "Used",
         "Unused"
       ],
+      "format": "Allowed Values",
       "introduced": "1.0"
     },
     {
@@ -219,6 +240,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -228,6 +250,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "Unit Format",
       "introduced": "1.1"
     },
     {
@@ -237,6 +260,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0"
     },
     {
@@ -246,6 +270,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "Unit Format recommended",
       "introduced": "1.0"
     },
     {
@@ -255,6 +280,7 @@
       "nullable": false,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0"
     },
     {
@@ -264,6 +290,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0"
     },
     {
@@ -273,6 +300,7 @@
       "nullable": false,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "0.5"
     },
     {
@@ -282,6 +310,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.2"
     },
     {
@@ -291,6 +320,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -300,6 +330,7 @@
       "nullable": false,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0-preview"
     },
     {
@@ -309,6 +340,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0-preview"
     },
     {
@@ -323,6 +355,7 @@
         "Committed",
         "Other"
       ],
+      "format": "Allowed values",
       "introduced": "1.0-preview"
     },
     {
@@ -332,6 +365,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "Currency Format",
       "introduced": "1.2"
     },
     {
@@ -341,6 +375,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.2"
     },
     {
@@ -350,6 +385,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.2"
     },
     {
@@ -359,6 +395,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.2"
     },
     {
@@ -368,6 +405,7 @@
       "nullable": true,
       "type": "decimal",
       "allowed": [],
+      "format": "Numeric Format",
       "introduced": "1.0-preview"
     },
     {
@@ -377,6 +415,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "Unit Format",
       "introduced": "1.0-preview"
     },
     {
@@ -386,6 +425,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -395,6 +435,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -404,6 +445,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0"
     },
     {
@@ -413,6 +455,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0"
     },
     {
@@ -422,6 +465,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -431,6 +475,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -440,6 +485,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -469,6 +515,7 @@
         "Web",
         "Other"
       ],
+      "format": "Allowed Values",
       "introduced": "0.5"
     },
     {
@@ -478,6 +525,7 @@
       "nullable": false,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -570,6 +618,7 @@
         "Other (Web)",
         "Other (Other)"
       ],
+      "format": "Allowed Values",
       "introduced": "1.1"
     },
     {
@@ -579,6 +628,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -588,6 +638,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.1"
     },
     {
@@ -597,6 +648,7 @@
       "nullable": true,
       "type": "json",
       "allowed": [],
+      "format": "KeyValueFormat",
       "introduced": "1.1"
     },
     {
@@ -606,6 +658,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.0-preview"
     },
     {
@@ -615,6 +668,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -624,6 +678,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "0.5"
     },
     {
@@ -633,6 +688,7 @@
       "nullable": true,
       "type": "string",
       "allowed": [],
+      "format": "\\<not specified>",
       "introduced": "1.2"
     },
     {
@@ -642,6 +698,7 @@
       "nullable": true,
       "type": "json",
       "allowed": [],
+      "format": "Key-Value Format",
       "introduced": "1.0-preview"
     }
   ]

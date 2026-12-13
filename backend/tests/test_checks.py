@@ -89,3 +89,22 @@ def test_identical_rows_are_a_note(focus_file):
     issue = next(i for i in report.issues if i.rule_id == "identical-rows")
     assert issue.severity == checks.INFO
     assert issue.affected_rows == 60
+
+
+def test_currency_must_match_its_format(focus_file):
+    report = run(focus_file.write(replace={"BillingCurrency": "'usd'"}))
+    issue = next(i for i in report.issues if i.rule_id == "format")
+    assert issue.column_name == "BillingCurrency"
+    assert issue.expected == "Text matching ^[A-Z]{3}$, for example USD."
+    assert issue.examples == [{"value": "usd", "rows": 80}]
+
+
+def test_every_issue_says_what_is_expected(focus_file):
+    report = run(focus_file.write(
+        exclude=("Tags", "ListCost"),
+        replace={"ChargeCategory": "'Fee'", "PublisherName": "'NULL'", "EffectiveCost": "round(EffectiveCost)"},
+        extra="1 AS Id",
+    ))
+    assert len(report.issues) >= 6
+    assert all(issue.expected for issue in report.issues)
+    assert {issue.provider for issue in report.issues} <= {None, "Acme Cloud"}

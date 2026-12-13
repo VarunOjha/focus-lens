@@ -45,6 +45,7 @@ class Issue:
     title: str
     detail: str
     column_name: str | None = None
+    expected: str | None = None
     provider: str | None = None
     affected_rows: int | None = None
     total_rows: int | None = None
@@ -86,6 +87,24 @@ def expected_type_ok(column: Column, duckdb_type: str) -> bool:
     return is_text(duckdb_type)
 
 
+TYPE_WORDS = {"decimal": "a decimal number", "date/time": "a date and time", "json": "a JSON object", "string": "text"}
+
+
+def describe_type(column: Column) -> str:
+    return TYPE_WORDS.get(column.type, column.type)
+
+
+def describe_column(column: Column) -> str:
+    """One line saying what a conformant file holds in this column."""
+    parts = [f"A {column.level} column named {column.name} holding {describe_type(column)}"]
+    if column.allowed:
+        parts.append("one of: " + ", ".join(column.allowed[:8]) + ("…" if len(column.allowed) > 8 else ""))
+    elif column.format:
+        parts.append(f"{column.format.describe}, for example {column.format.example}")
+    parts.append("nulls allowed" if column.nullable else "never null")
+    return "; ".join(parts) + "."
+
+
 def not_blank(column: str) -> str:
     return f"{quote(column)} IS NOT NULL AND CAST({quote(column)} AS VARCHAR) NOT IN ('NULL', '')"
 
@@ -103,6 +122,8 @@ def stat_expressions(column: Column, duckdb_type: str) -> dict[str, str]:
         stats["uncastable"] = f"count(*) FILTER ({present} AND TRY_CAST({name} AS TIMESTAMPTZ) IS NULL)"
     if column.type == "json":
         stats["invalid_json"] = f"count(*) FILTER ({present} AND NOT json_valid({name}))"
+    if column.format:
+        stats["format_mismatch"] = f"count(*) FILTER ({present} AND NOT regexp_full_match({name}, {literal(column.format.pattern)}))"
     if column.allowed:
         exact = ", ".join(literal(v) for v in column.allowed)
         folded = ", ".join(literal(v.lower()) for v in column.allowed)
@@ -122,7 +143,8 @@ def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str],
     report = Report(version=rules.version)
     report.row_count = session.execute("SELECT count(*) FROM file").fetchone()[0]
     if report.row_count == 0:
-        report.add(Issue("file-empty", CONFORMANCE, BLOCKER, "File has no rows", "There is nothing to load."))
+        report.add(Issue("file-empty", CONFORMANCE, BLOCKER, "File has no rows", "There is nothing to load.",
+                         expected="At least one row of charges."))
         return report
 
     present = [c for c in rules.columns if c.name in types]
@@ -149,8 +171,9 @@ def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str],
         entry["null_share"] = missing_values / report.row_count
         if found.get("text_nulls"):
             text_null_columns.append((column.name, found["text_nulls"]))
-        report.checks_total += 2 + bool(column.allowed)
+        report.checks_total += 2 + bool(column.allowed) + ("format_mismatch" in found)
         check_type(report, column, duckdb_type, found)
+        check_format(session, report, column, found)
         check_nulls(report, column, missing_values)
         check_allowed(session, report, column, found)
         entry["status"] = "issue" if len(report.issues) > before else "ok"
@@ -162,6 +185,7 @@ def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str],
                 "text-null", CONFORMANCE, WARNING, "Missing values written as text",
                 "These columns hold the text NULL or an empty string where FOCUS expects a real null. "
                 "FOCUS Lens treats them as null: " + ", ".join(name for name, _ in text_null_columns) + ".",
+                expected="A real null where a value is missing, never the text NULL or an empty string.",
                 affected_rows=worst, total_rows=report.row_count,
             )
         )
@@ -171,6 +195,7 @@ def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str],
             Issue(
                 "unknown-column", CONFORMANCE, INFO, "Columns outside the specification",
                 f"Not defined in FOCUS {rules.version} and not prefixed x_ as custom columns must be: {', '.join(extra)}.",
+                expected="Custom column names that match ^x_, for example x_CostCenter.",
                 examples=[{"value": name} for name in extra[:10]],
             )
         )
@@ -179,22 +204,24 @@ def check_conformance(session: duckdb.DuckDBPyConnection, types: dict[str, str],
 
 def missing_column_issue(column: Column) -> Issue:
     affects = MISSING_COLUMN_EFFECTS.get(column.name, [])
+    expected = describe_column(column)
     if column.name in config.CORE_COLUMNS:
         return Issue("core-column", CONFORMANCE, BLOCKER, f"{column.name} is missing",
-                     "FOCUS Lens cannot chart a file without this column.", column.name)
+                     "FOCUS Lens cannot chart a file without this column.", column.name, expected)
     if column.level == "mandatory":
         return Issue("column-missing", CONFORMANCE, ERROR, f"{column.name} is missing",
-                     "FOCUS marks this column mandatory.", column.name, affects=affects)
+                     "FOCUS marks this column mandatory.", column.name, expected, affects=affects)
     severity = WARNING if column.level == "recommended" else INFO
     return Issue("column-missing", CONFORMANCE, severity, f"{column.name} is missing",
-                 f"FOCUS marks this column {column.level}; views that need it are unavailable.", column.name, affects=affects)
+                 f"FOCUS marks this column {column.level}; views that need it are unavailable.", column.name, expected,
+                 affects=affects)
 
 
 def check_type(report: Report, column: Column, duckdb_type: str, found: dict[str, int]) -> None:
     total = report.row_count
     if found.get("invalid_json"):
         report.add(Issue("type", CONFORMANCE, ERROR, f"{column.name} holds invalid JSON",
-                         "Rows that cannot be parsed are left out of tag analysis.", column.name,
+                         "Rows that cannot be parsed are left out of tag analysis.", column.name, describe_column(column),
                          affected_rows=found["invalid_json"], total_rows=total, affects=["owners"]))
     if expected_type_ok(column, duckdb_type):
         return
@@ -203,14 +230,16 @@ def check_type(report: Report, column: Column, duckdb_type: str, found: dict[str
     filled = total - found["nulls"] - found.get("text_nulls", 0)
     if core and (not is_text(duckdb_type) or uncastable >= filled):
         report.add(Issue("core-column", CONFORMANCE, BLOCKER, f"{column.name} is not usable",
-                         f"Expected {column.type}, found {duckdb_type} with no convertible values.", column.name))
+                         f"Expected {column.type}, found {duckdb_type} with no convertible values.", column.name,
+                         describe_column(column)))
     elif uncastable:
         report.add(Issue("type", CONFORMANCE, ERROR, f"{column.name} has values that are not {column.type}",
-                         f"Stored as {duckdb_type}; these rows are read as null.", column.name,
+                         f"Stored as {duckdb_type}; these rows are read as null.", column.name, describe_column(column),
                          affected_rows=uncastable, total_rows=total))
     else:
         report.add(Issue("type", CONFORMANCE, WARNING, f"{column.name} is stored as {duckdb_type}",
-                         f"FOCUS expects {column.type}. Every value converts cleanly, so nothing is lost.", column.name))
+                         f"FOCUS expects {column.type}. Every value converts cleanly, so nothing is lost.", column.name,
+                         f"A Parquet column typed as {describe_type(column)}, not text."))
 
 
 def check_nulls(report: Report, column: Column, missing_values: int) -> None:
@@ -219,12 +248,13 @@ def check_nulls(report: Report, column: Column, missing_values: int) -> None:
     total = report.row_count
     if column.name in config.CORE_COLUMNS and missing_values == total:
         report.add(Issue("core-column", CONFORMANCE, BLOCKER, f"{column.name} is empty",
-                         "Every row is null.", column.name, affected_rows=missing_values, total_rows=total))
+                         "Every row is null.", column.name, describe_column(column), affected_rows=missing_values, total_rows=total))
         return
     detail = "FOCUS does not allow nulls in this column."
     if column.name in config.CORE_COLUMNS:
         detail += " Rows without it are left out of the dashboard."
     report.add(Issue("null", CONFORMANCE, ERROR, f"{column.name} has nulls", detail, column.name,
+                     f"A value in every row of {column.name}.",
                      affected_rows=missing_values, total_rows=total,
                      affects=MISSING_COLUMN_EFFECTS.get(column.name, [])))
 
@@ -243,7 +273,20 @@ def check_allowed(session: duckdb.DuckDBPyConnection, report: Report, column: Co
     )
     report.add(Issue("allowed-value", CONFORMANCE, WARNING if only_case else ERROR,
                      f"{column.name} has values outside the allowed list", detail, column.name,
+                     "Exactly one of: " + ", ".join(column.allowed) + ".",
                      affected_rows=not_allowed, total_rows=report.row_count, examples=examples))
+
+
+def check_format(session: duckdb.DuckDBPyConnection, report: Report, column: Column, found: dict[str, int]) -> None:
+    mismatched = found.get("format_mismatch", 0)
+    if not mismatched:
+        return
+    pattern = literal(column.format.pattern)
+    examples = top_values(session, column.name, f"{not_blank(column.name)} AND NOT regexp_full_match({quote(column.name)}, {pattern})")
+    report.add(Issue("format", CONFORMANCE, ERROR, f"{column.name} has values in the wrong format",
+                     f"FOCUS requires {column.format.describe}.", column.name,
+                     f"Text matching {column.format.pattern}, for example {column.format.example}.",
+                     affected_rows=mismatched, total_rows=report.row_count, examples=examples))
 
 
 def check_trust(session: duckdb.DuckDBPyConnection, types: dict[str, str], rules: RuleSet, report: Report) -> None:
@@ -284,7 +327,8 @@ def check_trust(session: duckdb.DuckDBPyConnection, types: dict[str, str], rules
                 f"{p['effective_whole']:,} of {p['effective_nonzero']:,} non-zero EffectiveCost values are whole numbers while "
                 "BilledCost keeps its decimals. Small charges round to zero, so effective-cost totals and savings figures "
                 "for this provider are unreliable. Use billed cost.",
-                "EffectiveCost", name, p["effective_whole"], total, affects=["effective", "rates"]))
+                "EffectiveCost", "EffectiveCost with the same decimal precision as BilledCost.", name,
+                p["effective_whole"], total, affects=["effective", "rates"]))
         for label, column, checkable, off in (
             ("ListCost", "ListUnitPrice", p["list_checkable"], p["list_off"]),
             ("ContractedCost", "ContractedUnitPrice", p["contracted_checkable"], p["contracted_off"]),
@@ -294,20 +338,23 @@ def check_trust(session: duckdb.DuckDBPyConnection, types: dict[str, str], rules
                     f"{label.lower()}-arithmetic", TRUST, WARNING, f"{label} does not equal {column} × PricingQuantity",
                     f"{off:,} of {checkable:,} rows that carry a unit price differ by more than 1%. "
                     "Discount and savings figures built on this column are approximate.",
-                    label, name, off, total, affects=["rates"]))
+                    label, f"{label} equal to {column} × PricingQuantity on every row that has a unit price.", name,
+                    off, total, affects=["rates"]))
         if p["bad_period"]:
             report.add(Issue("charge-period", TRUST, ERROR, "Charge period ends before it starts",
-                             "ChargePeriodEnd must be later than ChargePeriodStart.", "ChargePeriodEnd", name,
-                             p["bad_period"], total))
+                             "ChargePeriodEnd must be later than ChargePeriodStart.", "ChargePeriodEnd",
+                             "ChargePeriodEnd later than ChargePeriodStart on every row.", name, p["bad_period"], total))
         span = (p["last_day"] - p["first_day"]).days + 1
         if p["days"] < span:
             report.add(Issue("coverage-gap", TRUST, WARNING, "Days without any charges",
                              f"{span - p['days']} of {span} days between {p['first_day']} and {p['last_day']} have no rows. "
                              "Trends and anomaly baselines treat these days as zero spend.",
+                             expected="At least one charge for every day in the period, or a known reason for the gap.",
                              provider=name, affects=["pulse", "anomalies"]))
         if p["days"] < config.ANOMALY_WINDOW_DAYS:
             report.add(Issue("thin-history", TRUST, INFO, "Too little history for anomaly detection",
                              f"{p['days']} day(s) of data. Anomaly detection needs about {config.ANOMALY_WINDOW_DAYS} days per slice.",
+                             expected=f"At least {config.ANOMALY_WINDOW_DAYS} days of charges per provider.",
                              provider=name, affects=["anomalies"]))
 
     report.checks_total += 3
@@ -316,17 +363,18 @@ def check_trust(session: duckdb.DuckDBPyConnection, types: dict[str, str], rules
         listing = "; ".join(f"{p['provider']} {p['first_day']} to {p['last_day']}" for p in providers)
         report.add(Issue("period-mismatch", TRUST, INFO, "Providers cover different periods",
                          f"Totals compared across providers describe different time spans: {listing}.",
-                         affects=["breakdown"]))
+                         expected="The same charge period for every provider being compared.", affects=["breakdown"]))
     if session.execute("SELECT count(DISTINCT currency) FROM src").fetchone()[0] > 1:
         report.add(Issue("multi-currency", TRUST, WARNING, "More than one billing currency",
                          "Costs are never added across currencies. Pick a currency in the filter bar.",
-                         "BillingCurrency"))
+                         "BillingCurrency", "One billing currency per dataset if totals are to be compared."))
     hashed = ", ".join(quote(c.name) for c in rules.columns if c.name in types)
     duplicates = session.execute(f"SELECT count(*) - count(DISTINCT hash({hashed})) FROM file").fetchone()[0]
     if duplicates:
         report.add(Issue("identical-rows", TRUST, INFO, "Rows identical in every FOCUS column",
                          "FOCUS allows identical rows (each is a separate charge), but a large count can mean a file was "
-                         "exported or merged twice.", affected_rows=duplicates, total_rows=report.row_count))
+                         "exported or merged twice.", expected="Nothing to fix unless the file was exported or merged twice.",
+                         affected_rows=duplicates, total_rows=report.row_count))
 
 
 def capabilities(session: duckdb.DuckDBPyConnection) -> dict[str, bool]:

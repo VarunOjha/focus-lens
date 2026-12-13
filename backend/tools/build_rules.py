@@ -57,6 +57,7 @@ def parse_column(path: pathlib.Path) -> dict | None:
         "nullable": constraints.get("Allows nulls", "True").lower().startswith("true"),
         "type": constraints.get("Data type", "String").split()[0].lower(),
         "allowed": allowed,
+        "format": constraints.get("Value format", ""),
         "introduced": clean(" ".join(parts.get("introduced (version)", []))),
     }
 
