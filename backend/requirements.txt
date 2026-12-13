@@ -1,0 +1,4 @@
+duckdb==2.0.1
+fastapi==0.168.0
+psycopg[binary]==3.3.10
+uvicorn==0.56.0
