@@ -117,10 +117,14 @@ TABLES = {
 }
 
 
+def compute(session: duckdb.DuckDBPyConnection, table: str) -> None:
+    session.execute(TABLES[table])
+
+
 def build(session: duckdb.DuckDBPyConnection, file_id: int, on_step=lambda name: None) -> None:
-    for table, sql in TABLES.items():
+    for table in TABLES:
         on_step(table)
-        session.execute(sql)
+        compute(session, table)
         columns = [row[0] for row in session.execute(f"DESCRIBE {table}").fetchall()]
         listing = ", ".join(columns)
         session.execute(f"INSERT INTO pg.lens.{table} (file_id, {listing}) SELECT {file_id}, {listing} FROM {table}")
