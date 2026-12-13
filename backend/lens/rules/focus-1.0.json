@@ -1,0 +1,436 @@
+{
+  "version": "1.0",
+  "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.0/specification/columns",
+  "columns": [
+    {
+      "name": "AvailabilityZone",
+      "displayName": "Availability Zone",
+      "level": "recommended",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BilledCost",
+      "displayName": "Billed Cost",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BillingAccountId",
+      "displayName": "Billing Account ID",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BillingAccountName",
+      "displayName": "Billing Account Name",
+      "level": "mandatory",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BillingCurrency",
+      "displayName": "Billing Currency",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BillingPeriodEnd",
+      "displayName": "Billing Period End",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "date/time",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "BillingPeriodStart",
+      "displayName": "Billing Period Start",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "date/time",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ChargeCategory",
+      "displayName": "Charge Category",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [
+        "Usage",
+        "Purchase",
+        "Tax",
+        "Credit",
+        "Adjustment"
+      ],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ChargeClass",
+      "displayName": "Charge Class",
+      "level": "mandatory",
+      "nullable": true,
+      "type": "string",
+      "allowed": [
+        "Correction"
+      ],
+      "introduced": "1.0"
+    },
+    {
+      "name": "ChargeDescription",
+      "displayName": "Charge Description",
+      "level": "mandatory",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ChargeFrequency",
+      "displayName": "Charge Frequency",
+      "level": "recommended",
+      "nullable": false,
+      "type": "string",
+      "allowed": [
+        "One-Time",
+        "Recurring",
+        "Usage-Based"
+      ],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ChargePeriodEnd",
+      "displayName": "Charge Period End",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "date/time",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ChargePeriodStart",
+      "displayName": "Charge Period Start",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "date/time",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "CommitmentDiscountCategory",
+      "displayName": "Commitment Discount Category",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [
+        "Spend",
+        "Usage"
+      ],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "CommitmentDiscountId",
+      "displayName": "Commitment Discount ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "CommitmentDiscountName",
+      "displayName": "Commitment Discount Name",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "CommitmentDiscountStatus",
+      "displayName": "Commitment Discount Status",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [
+        "Used",
+        "Unused"
+      ],
+      "introduced": "1.0"
+    },
+    {
+      "name": "CommitmentDiscountType",
+      "displayName": "Commitment Discount Type",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ConsumedQuantity",
+      "displayName": "Consumed Quantity",
+      "level": "conditional",
+      "nullable": true,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "ConsumedUnit",
+      "displayName": "Consumed Unit",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "ContractedCost",
+      "displayName": "Contracted Cost",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "ContractedUnitPrice",
+      "displayName": "Contracted Unit Price",
+      "level": "conditional",
+      "nullable": true,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "EffectiveCost",
+      "displayName": "Effective Cost",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "InvoiceIssuerName",
+      "displayName": "Invoice Issuer",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ListCost",
+      "displayName": "List Cost",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ListUnitPrice",
+      "displayName": "List Unit Price",
+      "level": "conditional",
+      "nullable": true,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "PricingCategory",
+      "displayName": "Pricing Category",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [
+        "Standard",
+        "Dynamic",
+        "Committed",
+        "Other"
+      ],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "PricingQuantity",
+      "displayName": "Pricing Quantity",
+      "level": "mandatory",
+      "nullable": true,
+      "type": "decimal",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "PricingUnit",
+      "displayName": "Pricing Unit",
+      "level": "mandatory",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ProviderName",
+      "displayName": "Provider",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "PublisherName",
+      "displayName": "Publisher",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "RegionId",
+      "displayName": "Region ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "RegionName",
+      "displayName": "Region Name",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0"
+    },
+    {
+      "name": "ResourceId",
+      "displayName": "Resource ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ResourceName",
+      "displayName": "Resource Name",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ResourceType",
+      "displayName": "Resource Type",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "ServiceCategory",
+      "displayName": "Service Category",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [
+        "AI and Machine Learning",
+        "Analytics",
+        "Business Applications",
+        "Compute",
+        "Databases",
+        "Developer Tools",
+        "Multicloud",
+        "Identity",
+        "Integration",
+        "Internet of Things",
+        "Management and Governance",
+        "Media",
+        "Migration",
+        "Mobile",
+        "Networking",
+        "Security",
+        "Storage",
+        "Web",
+        "Other"
+      ],
+      "introduced": "0.5"
+    },
+    {
+      "name": "ServiceName",
+      "displayName": "Service Name",
+      "level": "mandatory",
+      "nullable": false,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "SkuId",
+      "displayName": "SKU ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "SkuPriceId",
+      "displayName": "SKU Price ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    },
+    {
+      "name": "SubAccountId",
+      "displayName": "Sub Account ID",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "SubAccountName",
+      "displayName": "Sub Account Name",
+      "level": "conditional",
+      "nullable": true,
+      "type": "string",
+      "allowed": [],
+      "introduced": "0.5"
+    },
+    {
+      "name": "Tags",
+      "displayName": "Tags",
+      "level": "conditional",
+      "nullable": true,
+      "type": "json",
+      "allowed": [],
+      "introduced": "1.0-preview"
+    }
+  ]
+}
