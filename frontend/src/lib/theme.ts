@@ -10,8 +10,9 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 
 const STORAGE_KEY = "focus-lens-theme";
 
+/** A ?theme= link parameter wins over the stored choice, so a view can be shared in a given theme. */
 export function currentTheme(): ThemeId {
-  const stored = localStorage.getItem(STORAGE_KEY);
+  const stored = new URLSearchParams(window.location.search).get("theme") ?? localStorage.getItem(STORAGE_KEY);
   return THEMES.some((theme) => theme.id === stored) ? (stored as ThemeId) : "paper";
 }
 
