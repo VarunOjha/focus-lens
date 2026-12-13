@@ -1,56 +1,131 @@
 # FOCUS Lens
 
-Drop FOCUS Parquet files in a folder, run one command, explore your cloud costs on localhost.
-The only dependency is Docker.
+Drop [FOCUS](https://focus.finops.org/) Parquet files in a folder, run one command, and explore your cloud costs on localhost.
+The only thing you need installed is Docker.
 
-> Status: concept. Nothing is built yet. Open decisions are listed at the bottom.
+FOCUS Lens checks each file against the FOCUS specification, loads it into a Postgres database inside the container, and
+serves a dashboard that also tells you which of its own numbers the data can support.
 
-## How it works (as understood so far)
+![Pulse segment for four files combined](docs/screenshots/pulse.png)
 
-| Step | Who acts | What happens |
-|---|---|---|
-| 1 | You | Put one or more FOCUS Parquet files in `data/` |
-| 2 | You | Run the start script |
-| 3 | Start script | Builds and starts one Docker image that contains Postgres, the loader, the API and the UI |
-| 4 | Loader | Checks each Parquet file against the FOCUS specification |
-| 5 | Loader | Creates one Postgres table per valid file and fills it with the file's rows |
-| 6 | UI | Lists every file; clicking one opens its insights |
+## Quick start
 
-## Dashboard
+```bash
+git clone https://github.com/VarunOjha/focus-lens && cd focus-lens
+cp /path/to/your/*.parquet data/
+scripts/lens.sh start            # Windows PowerShell: scripts\lens.ps1 start
+```
 
-- Divided into segments (for example overview, allocation, rate optimization, anomalies).
-- Costs across providers, with filters and date ranges: 7D, 30D, 180D, custom.
-- Anomalous spending patterns are flagged.
-- Visual reference: [portfolio-manager-ui](https://github.com/VarunOjha/portfolio-manager-ui)
-  (cream paper, ink borders, flat offset shadows, Inter + JetBrains Mono, stable region ids such as `CU-04`).
+Open http://localhost:8642. The first start builds the image, which takes a few minutes. Files are validated and loaded in
+the background; the page shows progress per file.
 
-## Not a baseline
-
-`apps/focus-explorer/` was a learning tool for exploratory SQL. FOCUS Lens is designed from scratch;
-only the FinOps knowledge behind the explorer's metrics carries over.
-
-## Demo data
-
-`data/processed/focus-1.0/focus_full.parquet` (FOCUS 1.0 sample, 5.49M rows) is the first test file.
-
-## Decisions
-
-| # | Question | Decision |
-|---|---|---|
-| 1 | What happens to a file that is not fully FOCUS-conformant? | **Tiered.** A small core set of columns must pass for the file to load; every other rule is scored. All issues found (per file, per rule) are stored in Postgres and shown in the UI. Segments that need missing columns are greyed out with the reason. |
-| 2 | Is the unit of analysis one file, or can files be combined? | **File + workspace.** Each file keeps its own table and insights page; an "All files" view queries them together. Needs rules for overlapping rows, mixed FOCUS versions and mixed currencies. |
-| 3 | What happens to loaded data when the app restarts or the folder changes? | **Persistent + sync.** Postgres data sits in a Docker volume. On start the loader compares the folder to what is loaded (name, size, checksum), loads new or changed files and drops tables for deleted ones. A reset command wipes and reloads. The UI opens immediately and shows a loading state per file. |
-| 4 | Which FOCUS versions are supported? | **1.0 and 1.2.** The loader detects the version per file. Charts use a common core; version-specific segments light up when their columns exist. Rules live in per-version data files so later versions are a new rule file. Needs a 1.2 test file (synthetic). |
-| 5 | How is the dashboard divided into segments? | **By question.** Pulse (what did we spend, is it rising) · Breakdown (provider, service, region) · Owners (sub-account, tags) · Rates (discounts, commitments) · Anomalies (what changed unexpectedly) · File health (can I trust these numbers). Four to six visuals per segment; FinOps capability name as a subtitle; date range and filters fixed at the top. |
-| 6 | How are anomalies detected and presented? | **Rolling baseline.** Per provider × service × sub-account, each day is compared to its trailing median and spread (robust z-score) with a minimum dollar impact. Computed in SQL at load time. Ranked list by dollar impact, each opening a slice chart with the baseline band; markers on the Pulse timeline. Slices with under about two weeks of history are skipped and the UI says why. |
-| 7 | What is the visual identity? | **nurav family, tuned for data, with a theme picker of about five themes.** Default keeps cream paper, ink, Inter + JetBrains Mono and the accents; hairline borders on chart cards, offset shadow only on clickable things. All colour comes from theme tokens (including the chart palette) so themes swap cleanly. Stable region ids and the Alt+R overlay carry over. |
-| 8 | What is the backend stack? | **Python backend** (loader + FastAPI), React + Vite + Tailwind + TypeScript frontend. Reuse the official `focus_validator` rules for the scorecard where it supports the file's version (1.0 support unconfirmed); core load checks and data-trust checks are ours. |
-| 9 | How does a first-time visitor see it working without their own data? | **Demo command.** A `demo` option on the start script downloads prepared Parquet files (GitHub release assets) into `data/` and starts the app. Files are per provider (AWS, Oracle, Microsoft, Google) plus a synthetic FOCUS 1.2 file. Sample data is CC BY 4.0: credit the FinOps Foundation. README screenshots come from this set. |
-| 10 | Which licence does the project use? | **Apache-2.0** (`LICENSE` added). Build self-contained so it can become its own public repository. Check FinOps Foundation naming guidelines before publishing as "FOCUS Lens". |
-| 11 | What is in the first working version? | open |
-
-## Defaults taken (say if you disagree)
-
-| Default | Why |
+| Command | What it does |
 |---|---|
-| 7D / 30D / 180D count back from the last charge date in the data, not from today | The sample covers September 2024; ranges relative to today would be empty |
+| `start` | Build the image if needed and start |
+| `stop` | Stop; loaded data is kept |
+| `restart` | Stop, then start |
+| `rebuild` | Rebuild the image from source, then start |
+| `status` | Show whether it is running and the state of each file |
+| `logs` | Follow the application log |
+| `reset` | Delete all loaded data so every file loads again |
+| `demo` | Download sample FOCUS files into `data/`, then start |
+| `test` | Run the backend tests inside the image |
+
+The scripts check for what they need (a container runtime that is running, the data folder, a free port) and say what is
+missing. Podman works in place of Docker.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `LENS_PORT` | `8642` | Port on localhost |
+| `LENS_DATA_DIR` | `./data` | Folder holding your `.parquet` files |
+| `LENS_RUNTIME` | auto | `docker` or `podman` |
+
+## What happens to a file
+
+| Step | Detail |
+|---|---|
+| Discover | Every `*.parquet` in the data folder is registered. On each start (or **Rescan folder**) new and changed files load, deleted files are dropped. Unchanged files are not reloaded. |
+| Detect version | FOCUS 1.2 if the file has any column added after 1.0, otherwise 1.0. |
+| Core check | Seven columns must exist and be usable: `ChargePeriodStart`, `ChargePeriodEnd`, `BilledCost`, `BillingCurrency`, `ProviderName`, `ServiceName`, `ChargeCategory`. A file that fails is **rejected** and not loaded; its issues are still shown. |
+| Conformance checks | Every column of the detected version: presence, data type, nulls, allowed values. |
+| Trust checks | Data that conforms but would mislead: `EffectiveCost` rounded to whole units, `ListCost` that does not equal unit price × quantity, days with no rows, too little history, mixed currencies, identical rows. |
+| Load | All rows go to a Postgres table `raw.f<id>_<name>`. Daily rollups, tag and resource rollups and anomalies go to the `lens` schema. |
+
+Every issue is stored in `lens.issues` and shown in the **File health** segment. Each issue names the dashboard areas it
+weakens, so the other segments show a caution where a number rests on unreliable data.
+
+## The dashboard
+
+Open one file, or **All files** to combine every loaded file.
+
+| Segment | Question it answers |
+|---|---|
+| Pulse | What did we spend, and is it rising? |
+| Breakdown | Where did the money go: service, region, sub-account, charge and pricing category? |
+| Owners | Who spent it: sub-accounts, tag coverage, cost by tag, costliest resources? |
+| Rates | Are we paying a good price: list to effective cost, savings rate, commitment utilization? |
+| Anomalies | What changed unexpectedly? |
+| File health | Can I trust these numbers? |
+
+Filters apply across segments: date range (7D, 30D, 180D, all, custom), provider, cost metric (billed, effective, list) and
+currency. Preset ranges count back from the last day of data in the selection, not from today.
+
+**Anomalies.** For each provider, service and sub-account, a day's usage cost is compared with the median of its previous 14
+days. A day is flagged when it sits more than 3.5 robust deviations from that median and the difference is at least 2% of the
+provider's typical daily spend. A slice needs 7 days of history.
+
+**Themes.** Paper, Ink, Slate, Terminal and High contrast, from the picker in the header.
+
+**Region ids.** Press Alt+R to outline every region with a stable id such as `PU-06`, which makes it easy to say exactly
+which part of the screen you mean.
+
+| | |
+|---|---|
+| ![File health](docs/screenshots/health.png) | ![Anomalies, Ink theme](docs/screenshots/anomalies.png) |
+
+## How it is built
+
+One container image holds everything.
+
+| Part | Technology | Where |
+|---|---|---|
+| Loader | Python, DuckDB (reads Parquet, runs the checks, builds rollups) | `backend/lens/loader/` |
+| Database | PostgreSQL 17, data kept in the `focus-lens-pgdata` volume | `backend/lens/schema.sql` |
+| API | FastAPI | `backend/lens/api/` |
+| UI | React, TypeScript, Tailwind, hand-built SVG charts | `frontend/src/` |
+| FOCUS rules | One JSON file per version, generated from the specification | `backend/lens/rules/` |
+
+To support another FOCUS version, generate its rule file with `backend/tools/build_rules.py` and add the version to
+`SUPPORTED_VERSIONS` in `backend/lens/config.py`.
+
+The database is reachable only inside the container. To query it yourself:
+
+```bash
+docker exec -it focus-lens psql -U lens -d lens
+```
+
+## Limits
+
+| Limit | Detail |
+|---|---|
+| FOCUS versions | 1.0 and 1.2. Newer files load, but are checked against 1.2. |
+| Conformance | The checks cover column-level rules. This is not the official [FOCUS Validator](https://github.com/finopsfoundation/focus_validator) and does not certify conformance. |
+| Currencies | Costs are never converted or added across currencies; pick one in the filter bar. |
+| Multi-day charges | A charge is counted on the day its charge period starts. |
+| Resources and tags | The 300 costliest resources and the 200 largest values per tag key are kept per file. |
+| Overlapping files | Two files holding the same charges are counted twice in **All files**; the app warns when providers and dates overlap. |
+| Demo command | Needs the sample files published as release assets; until then, add your own files. |
+| Windows | `scripts/lens.ps1` mirrors `lens.sh` but has not yet been run on Windows. |
+
+## Sample data
+
+The screenshots use the [FOCUS Sample Data](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS-Sample-Data) (FOCUS 1.0),
+published by the FinOps Foundation under CC BY 4.0, split into one file per provider. FOCUS Lens flags that file's own
+quirks, including `EffectiveCost` rounded to whole dollars for AWS and Oracle.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+FOCUS Lens is an independent project. It is not affiliated with or endorsed by the FinOps Foundation or the Linux Foundation.
+FOCUS™ is a trademark of its owner.
