@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image (type-checks and builds the UI)
+        run: docker build -t focus-lens .
+
+      - name: Run backend tests
+        run: docker run --rm --entrypoint /opt/venv/bin/python focus-lens -m pytest -q /app/tests
+
+      - name: Start with the launcher and check it responds
+        run: |
+          scripts/lens.sh start
+          scripts/lens.sh status
+          scripts/lens.sh stop

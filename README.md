@@ -129,6 +129,22 @@ The database is reachable only inside the container. To query it yourself:
 docker exec -it focus-lens psql -U lens -d lens
 ```
 
+## Development
+
+```bash
+scripts/lens.sh rebuild   # rebuild the image after changing code, then start
+scripts/lens.sh test      # backend tests (pytest, inside the image)
+```
+
+For UI work with hot reload, start the app as usual, then run the Vite dev server against it:
+
+```bash
+cd frontend && npm ci
+LENS_API=http://localhost:8642 npm run dev
+```
+
+Changing the checks or the tables? Raise `SCHEMA_VERSION` in `backend/lens/db.py` so every file is validated and loaded again.
+
 ## Limits
 
 | Limit | Detail |
