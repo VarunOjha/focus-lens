@@ -1,0 +1,163 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Themes. Surface tokens are RGB triplets so Tailwind can apply opacity.
+   Series colours are a validated categorical order: light steps on light
+   surfaces, dark steps on dark surfaces. */
+:root,
+[data-theme="paper"] {
+  color-scheme: light;
+  --paper: 244 240 230;
+  --surface: 251 249 242;
+  --well: 239 235 223;
+  --ink: 22 22 22;
+  --muted: 107 107 99;
+  --faint: 154 148 136;
+  --line: 201 194 176;
+  --hair: 227 221 207;
+  --good: 91 130 102;
+  --warn: 199 123 59;
+  --danger: 176 65 62;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --s7: #6a4ce2;
+  --s8: #ec4647;
+  --s-other: #b3ad9e;
+}
+
+[data-theme="ink"] {
+  color-scheme: dark;
+  --paper: 22 21 18;
+  --surface: 31 29 25;
+  --well: 40 38 33;
+  --ink: 241 236 223;
+  --muted: 168 162 146;
+  --faint: 124 119 106;
+  --line: 74 70 61;
+  --hair: 51 48 42;
+  --good: 127 176 140;
+  --warn: 224 150 90;
+  --danger: 224 112 108;
+}
+
+[data-theme="slate"] {
+  color-scheme: light;
+  --paper: 243 245 248;
+  --surface: 255 255 255;
+  --well: 233 237 242;
+  --ink: 17 24 39;
+  --muted: 91 100 114;
+  --faint: 138 147 161;
+  --line: 197 204 214;
+  --hair: 226 230 236;
+  --good: 46 125 91;
+  --warn: 180 110 20;
+  --danger: 190 50 50;
+  --s-other: #aab2bf;
+}
+
+[data-theme="terminal"] {
+  color-scheme: dark;
+  --paper: 11 15 12;
+  --surface: 17 23 19;
+  --well: 24 34 27;
+  --ink: 214 245 221;
+  --muted: 141 184 154;
+  --faint: 94 128 105;
+  --line: 46 69 54;
+  --hair: 30 45 35;
+  --good: 74 222 128;
+  --warn: 251 191 36;
+  --danger: 248 113 113;
+}
+
+[data-theme="contrast"] {
+  color-scheme: light;
+  --paper: 255 255 255;
+  --surface: 255 255 255;
+  --well: 240 240 240;
+  --ink: 0 0 0;
+  --muted: 51 51 51;
+  --faint: 89 89 89;
+  --line: 0 0 0;
+  --hair: 140 140 140;
+  --good: 0 108 16;
+  --warn: 148 84 0;
+  --danger: 176 0 32;
+  --s-other: #8c8c8c;
+}
+
+[data-theme="ink"],
+[data-theme="terminal"] {
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --s7: #9887ef;
+  --s8: #eb6263;
+  --s-other: #6b665b;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  ::selection {
+    background: rgb(var(--ink));
+    color: rgb(var(--paper));
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--ink));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .chrome {
+    @apply font-mono text-[10px] uppercase tracking-chrome text-muted;
+  }
+  .num {
+    @apply font-mono tabular-nums;
+  }
+  .card {
+    @apply rounded-sm border border-hair bg-surface;
+  }
+  .button {
+    @apply inline-flex items-center gap-1.5 rounded-sm border border-ink bg-surface px-3 py-1.5 font-mono text-[11px] uppercase tracking-chrome text-ink transition-transform;
+  }
+  .button:hover {
+    @apply -translate-x-px -translate-y-px shadow-flatSoft;
+  }
+  .button[aria-pressed="true"],
+  .button[aria-current="page"] {
+    @apply bg-ink text-paper;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-sm border border-line px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-chrome text-muted;
+  }
+}
+
+/* Region ids: Alt+R outlines every tagged region and shows its id. */
+body.show-refs [data-ref] {
+  outline: 1px dashed rgb(var(--danger));
+  outline-offset: 2px;
+  position: relative;
+}
+body.show-refs [data-ref]::before {
+  content: attr(data-ref);
+  position: absolute;
+  top: -9px;
+  left: 6px;
+  z-index: 30;
+  padding: 0 4px;
+  font: 500 10px "JetBrains Mono", monospace;
+  background: rgb(var(--danger));
+  color: rgb(var(--surface));
+}
