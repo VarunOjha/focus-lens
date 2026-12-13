@@ -201,7 +201,7 @@ function IssueRow({ issue }: { issue: Issue }) {
         {issue.affected_rows != null && (
           <>
             <div className="num text-[13px]">{count(issue.affected_rows)} rows</div>
-            {share != null && <div className="num text-xs text-muted">{share < 0.0001 ? "under 0.01%" : percent(share, share < 0.01 ? 2 : 0)} of file</div>}
+            {share != null && <div className="num text-xs text-muted">{share < 0.0001 ? "under 0.01%" : percent(share, share < 0.01 ? 2 : 0)} of {issue.provider ? `${issue.provider} rows` : "file"}</div>}
           </>
         )}
       </div>
