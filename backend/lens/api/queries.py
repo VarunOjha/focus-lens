@@ -7,6 +7,7 @@ from .. import config, db
 from .scope import WHERE, Scope
 
 DIMENSIONS = ("provider", "service_category", "service_name", "region", "sub_account", "charge_category", "pricing_category")
+REST = "All others"
 SEVERITY_ORDER = "CASE severity WHEN 'blocker' THEN 0 WHEN 'error' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END"
 
 
@@ -19,7 +20,7 @@ def scope_info(scope: Scope, files: list[dict]) -> dict:
         f"""
         SELECT file_id, rule_id, severity, provider, title, detail, affects
         FROM lens.issues
-        WHERE file_id = ANY(%s) AND severity IN ('error', 'warning') AND affects <> '[]'
+        WHERE file_id = ANY(%s) AND affects <> '[]'
         ORDER BY {SEVERITY_ORDER}
         """,
         (scope.files,),
@@ -64,7 +65,10 @@ def workspace_notices(files: list[dict]) -> list[str]:
 def pulse(scope: Scope) -> dict:
     m = scope.metric
     daily = db.query(
-        f"SELECT charge_date AS day, provider, sum({m}) AS value FROM lens.daily WHERE {WHERE} GROUP BY 1, 2 ORDER BY 1, 2",
+        f"""
+        SELECT charge_date AS day, provider, coalesce(charge_category, '(none)') AS category, sum({m}) AS value
+        FROM lens.daily WHERE {WHERE} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+        """,
         scope.params,
     )
     categories = db.query(
@@ -126,11 +130,11 @@ def breakdown(scope: Scope, dimension: str, filter_dimension: str | None, filter
     trend = db.query(
         f"""
         SELECT charge_date AS day,
-               CASE WHEN coalesce({dimension}, '(none)') = ANY(%(top)s) THEN coalesce({dimension}, '(none)') ELSE 'Other' END AS key,
+               CASE WHEN coalesce({dimension}, '(none)') = ANY(%(top)s) THEN coalesce({dimension}, '(none)') ELSE %(rest)s END AS key,
                sum({m}) AS value
         FROM lens.daily WHERE {condition} GROUP BY 1, 2 ORDER BY 1
         """,
-        {**params, "top": top},
+        {**params, "top": top, "rest": REST},
     )
     return {"items": items, "trend": trend, "top": top}
 
