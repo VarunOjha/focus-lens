@@ -91,16 +91,3 @@ export function Meter({ share, tone = "ink" }: { share: number; tone?: "ink" | "
     </div>
   );
 }
-
-export function Legend({ items }: { items: { label: string; color: string }[] }) {
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1">
-      {items.map((item) => (
-        <li key={item.label} className="flex items-center gap-1.5 text-xs text-muted">
-          <span className="h-2.5 w-2.5 rounded-[2px]" style={{ background: item.color }} aria-hidden />
-          {item.label}
-        </li>
-      ))}
-    </ul>
-  );
-}

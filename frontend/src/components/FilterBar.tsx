@@ -1,93 +1,80 @@
 import { RANGES, type Metric } from "../lib/api";
-import { day } from "../lib/format";
+import { day, daysBetween } from "../lib/format";
 import { setQuery } from "../lib/route";
 import { cautionsFor, METRIC_LABEL, type View } from "../lib/view";
+import { MultiSelect, Select } from "./controls";
 
 const METRICS: Metric[] = ["billed", "effective", "list"];
+const METRIC_HINT = {
+  billed: "what the invoice charges",
+  effective: "after discounts, commitments amortized",
+  list: "at public prices",
+};
 
 export function FilterBar({ view }: { view: View }) {
   const { filters, scope, route } = view;
   const available = { billed: true, effective: scope.capabilities.effective, list: scope.capabilities.list };
   const effectiveUnreliable = cautionsFor(view, "effective").length > 0;
-
-  const toggleProvider = (name: string) => {
-    const next = filters.providers.includes(name) ? filters.providers.filter((p) => p !== name) : [...filters.providers, name];
-    setQuery(route, { providers: next.length === scope.providers.length ? null : next.join(",") });
-  };
+  const span = daysBetween(scope.first_day, scope.last_day).length;
 
   return (
-    <div data-ref="FB-01" className="card flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-      <div data-ref="FB-02" className="flex items-center gap-2">
-        <span className="chrome">Range</span>
-        <div className="flex">
-          {RANGES.map((range) => (
-            <button key={range.id} type="button" className="button -ml-px first:ml-0" aria-pressed={filters.range === range.id}
-                    onClick={() => setQuery(route, { range: range.id, start: null, end: null })}>
-              {range.label}
-            </button>
-          ))}
-          <button type="button" className="button -ml-px" aria-pressed={filters.range === "custom"}
-                  onClick={() => setQuery(route, { range: "custom", start: filters.start, end: filters.end })}>
-            Custom
-          </button>
-        </div>
-        {filters.range === "custom" ? (
-          <span className="flex items-center gap-1">
-            <DateInput value={filters.start} min={scope.first_day} max={filters.end} onChange={(start) => setQuery(route, { start })} label="Start date" />
-            <span className="text-muted">–</span>
-            <DateInput value={filters.end} min={filters.start} max={scope.last_day} onChange={(end) => setQuery(route, { end })} label="End date" />
-          </span>
-        ) : (
-          <span className="num text-xs text-muted">{day(filters.start)} – {day(filters.end, true)}</span>
+    <div data-ref="FB-01" className="card flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {scope.providers.length > 1 && (
+          <MultiSelect id="FB-02" label="Provider" all="All providers" options={scope.providers.map((p) => p.name)}
+                       selected={filters.providers} onChange={(next) => setQuery(route, { providers: next.join(",") || null })} />
+        )}
+        <Select id="FB-03" label="Cost" value={filters.metric}
+                onChange={(metric) => setQuery(route, { metric: metric === "billed" ? null : metric })}
+                options={METRICS.map((metric) => ({
+                  value: metric,
+                  label: `${METRIC_LABEL[metric]} cost`,
+                  disabled: !available[metric],
+                  note: (
+                    <span className="text-xs text-faint">
+                      {!available[metric] ? "not in this data" : metric === "effective" && effectiveUnreliable ? "unreliable here" : METRIC_HINT[metric]}
+                    </span>
+                  ),
+                }))} />
+        {scope.currencies.length > 1 && (
+          <Select id="FB-04" label="Currency" value={filters.currency} onChange={(currency) => setQuery(route, { currency })}
+                  options={scope.currencies.map((currency) => ({ value: currency, label: currency }))} />
         )}
       </div>
 
-      {scope.providers.length > 1 && (
-        <div data-ref="FB-03" className="flex items-center gap-2">
-          <span className="chrome">Provider</span>
-          <div className="flex flex-wrap gap-1.5">
-            {scope.providers.map((provider) => (
-              <button key={provider.name} type="button" className="button"
-                      aria-pressed={filters.providers.includes(provider.name)} onClick={() => toggleProvider(provider.name)}>
-                {provider.name}
+      <div data-ref="FB-05" className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex" role="group" aria-label="Preset ranges">
+            {RANGES.map((range) => (
+              <button key={range.id} type="button" className="button -ml-px first:ml-0" aria-pressed={filters.range === range.id}
+                      onClick={() => setQuery(route, { range: range.id, start: null, end: null })}>
+                {range.label}
               </button>
             ))}
           </div>
+          <span className="flex items-center gap-1.5">
+            <DateInput label="Start date" value={filters.start} min={scope.first_day} max={filters.end}
+                       onChange={(start) => setQuery(route, { range: "custom", start, end: filters.end })} />
+            <span className="text-muted">to</span>
+            <DateInput label="End date" value={filters.end} min={filters.start} max={scope.last_day}
+                       onChange={(end) => setQuery(route, { range: "custom", start: filters.start, end })} />
+          </span>
         </div>
-      )}
-
-      <div data-ref="FB-04" className="flex items-center gap-2">
-        <span className="chrome">Cost</span>
-        <div className="flex">
-          {METRICS.map((metric) => (
-            <button key={metric} type="button" className="button -ml-px first:ml-0 disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-pressed={filters.metric === metric} disabled={!available[metric]}
-                    title={available[metric] ? undefined : "This column is missing or empty in the file"}
-                    onClick={() => setQuery(route, { metric: metric === "billed" ? null : metric })}>
-              {METRIC_LABEL[metric]}
-              {metric === "effective" && effectiveUnreliable && <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-label="unreliable in this data" />}
-            </button>
-          ))}
-        </div>
+        <p className="text-xs text-muted">
+          Showing <span className="num text-ink">{day(filters.start, true)} – {day(filters.end, true)}</span> · data available{" "}
+          <span className="num">{day(scope.first_day, true)} – {day(scope.last_day, true)}</span> ({span} days)
+        </p>
       </div>
-
-      {scope.currencies.length > 1 && (
-        <label data-ref="FB-05" className="flex items-center gap-2">
-          <span className="chrome">Currency</span>
-          <select value={filters.currency} onChange={(event) => setQuery(route, { currency: event.target.value })}
-                  className="rounded-sm border border-line bg-surface px-2 py-1 font-mono text-[11px]">
-            {scope.currencies.map((currency) => <option key={currency}>{currency}</option>)}
-          </select>
-        </label>
-      )}
     </div>
   );
 }
 
+/** Dates outside the data's own range cannot be picked, so the picker never drifts to today. */
 function DateInput(props: { value: string; min: string; max: string; label: string; onChange: (value: string) => void }) {
+  const inRange = (value: string) => value >= props.min && value <= props.max;
   return (
     <input type="date" aria-label={props.label} value={props.value} min={props.min} max={props.max}
-           onChange={(event) => event.target.value && props.onChange(event.target.value)}
-           className="rounded-sm border border-line bg-surface px-2 py-1 font-mono text-[11px]" />
+           onChange={(event) => inRange(event.target.value) && props.onChange(event.target.value)}
+           className="rounded-sm border border-line bg-surface px-2 py-1.5 font-mono text-[12px] hover:border-ink" />
   );
 }
