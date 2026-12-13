@@ -11,6 +11,7 @@ $Volume = "focus-lens-pgdata"
 $Port = if ($env:LENS_PORT) { $env:LENS_PORT } else { "8642" }
 $DataDir = if ($env:LENS_DATA_DIR) { $env:LENS_DATA_DIR } else { Join-Path $Root "data" }
 $DemoUrl = if ($env:LENS_DEMO_URL) { $env:LENS_DEMO_URL } else { "https://github.com/VarunOjha/focus-lens/releases/download/demo-data-v1" }
+$DemoDataset = "focus-sample-1.0"
 $DemoFiles = @("focus-sample-1.0.parquet")
 $MinMemoryMb = 2500
 $Commands = @("start", "stop", "restart", "rebuild", "status", "logs", "reset", "demo", "test")
@@ -32,16 +33,16 @@ Usage: scripts\lens.ps1 <command>
   stop      Stop FOCUS Lens (loaded data is kept)
   restart   Stop, then start
   rebuild   Rebuild the image from source, then start
-  status    Show whether FOCUS Lens is running and what is loaded
+  status    Show whether FOCUS Lens is running and each file's state
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample FOCUS file into the data folder, then start
+  demo      Download the sample dataset into the data folder, then start
   test      Run the backend tests inside the image
   help      Show this message
 
 Settings (environment variables):
   LENS_PORT      Port on localhost (default 8642)
-  LENS_DATA_DIR  Folder holding your .parquet files (default .\data)
+  LENS_DATA_DIR  Folder holding your datasets (default .\data)
   LENS_RUNTIME   docker or podman (default: whichever is installed)
 "@ | Write-Host
 }
@@ -96,10 +97,10 @@ function Test-DataDir {
     if (-not (Test-Path -LiteralPath $DataDir -PathType Container)) {
         Fail "Data folder not found: $DataDir" @("Create it and add FOCUS .parquet files, or set LENS_DATA_DIR.")
     }
-    $count = @(Get-ChildItem -LiteralPath $DataDir -Filter *.parquet -File).Count
+    $count = @(Get-ChildItem -LiteralPath $DataDir -Filter *.parquet -File -Recurse).Count
     if ($count -eq 0) {
         Say "warning: no .parquet files in $DataDir. The app will start empty."
-        Say "         Add files there, or run: scripts\lens.ps1 demo"
+        Say "         Add a folder of Parquet files there, or run: scripts\lens.ps1 demo"
     } else {
         Say "found $count Parquet file(s) in $DataDir"
     }
@@ -191,9 +192,10 @@ function Reset-Lens {
 }
 
 function Get-Demo {
-    if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
+    $folder = Join-Path $DataDir $DemoDataset
+    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     foreach ($file in $DemoFiles) {
-        $target = Join-Path $DataDir $file
+        $target = Join-Path $folder $file
         if ((Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).Length -gt 0) {
             Say "$file already present"
             continue

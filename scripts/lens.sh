@@ -10,6 +10,7 @@ VOLUME="focus-lens-pgdata"
 PORT="${LENS_PORT:-8642}"
 DATA_DIR="${LENS_DATA_DIR:-$ROOT/data}"
 DEMO_URL="${LENS_DEMO_URL:-https://github.com/VarunOjha/focus-lens/releases/download/demo-data-v1}"
+DEMO_DATASET="focus-sample-1.0"
 DEMO_FILES="focus-sample-1.0.parquet"
 MIN_MEMORY_MB=2500
 RUNTIME=""
@@ -25,16 +26,16 @@ Usage: scripts/lens.sh <command>
   stop      Stop FOCUS Lens (loaded data is kept)
   restart   Stop, then start
   rebuild   Rebuild the image from source, then start
-  status    Show whether FOCUS Lens is running and what is loaded
+  status    Show whether FOCUS Lens is running and each file's state
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample FOCUS file into the data folder, then start
+  demo      Download the sample dataset into the data folder, then start
   test      Run the backend tests inside the image
   help      Show this message
 
 Settings (environment variables):
   LENS_PORT      Port on localhost (default 8642)
-  LENS_DATA_DIR  Folder holding your .parquet files (default ./data)
+  LENS_DATA_DIR  Folder holding your datasets (default ./data)
   LENS_RUNTIME   docker or podman (default: whichever is installed)
 EOF
 }
@@ -74,10 +75,10 @@ check_data_dir() {
     [ -d "$DATA_DIR" ] || fail "Data folder not found: $DATA_DIR" "Create it and add FOCUS .parquet files, or set LENS_DATA_DIR."
     [ -r "$DATA_DIR" ] || fail "Data folder is not readable: $DATA_DIR"
     local count
-    count="$(find "$DATA_DIR" -maxdepth 1 -name '*.parquet' -type f | wc -l | tr -d ' ')"
+    count="$(find "$DATA_DIR" -name '*.parquet' -type f | wc -l | tr -d ' ')"
     if [ "$count" -eq 0 ]; then
         say "warning: no .parquet files in $DATA_DIR. The app will start empty."
-        say "         Add files there, or run: scripts/lens.sh demo"
+        say "         Add a folder of Parquet files there, or run: scripts/lens.sh demo"
     else
         say "found $count Parquet file(s) in $DATA_DIR"
     fi
@@ -161,19 +162,19 @@ reset() {
 
 demo() {
     command -v curl >/dev/null 2>&1 || fail "curl is needed to download the demo files." "Install curl, or download the files by hand from $DEMO_URL"
-    mkdir -p "$DATA_DIR" || fail "Could not create $DATA_DIR"
-    local file
+    local folder="$DATA_DIR/$DEMO_DATASET" file
+    mkdir -p "$folder" || fail "Could not create $folder"
     for file in $DEMO_FILES; do
-        if [ -s "$DATA_DIR/$file" ]; then
+        if [ -s "$folder/$file" ]; then
             say "$file already present"
             continue
         fi
         say "downloading $file"
-        if ! curl -fL --progress-bar -o "$DATA_DIR/$file.part" "$DEMO_URL/$file"; then
-            rm -f "$DATA_DIR/$file.part"
+        if ! curl -fL --progress-bar -o "$folder/$file.part" "$DEMO_URL/$file"; then
+            rm -f "$folder/$file.part"
             fail "Could not download $file from $DEMO_URL" "Check your internet connection, or set LENS_DEMO_URL."
         fi
-        mv "$DATA_DIR/$file.part" "$DATA_DIR/$file"
+        mv "$folder/$file.part" "$folder/$file"
     done
     start
 }
