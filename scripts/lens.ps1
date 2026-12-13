@@ -11,7 +11,7 @@ $Volume = "focus-lens-pgdata"
 $Port = if ($env:LENS_PORT) { $env:LENS_PORT } else { "8642" }
 $DataDir = if ($env:LENS_DATA_DIR) { $env:LENS_DATA_DIR } else { Join-Path $Root "data" }
 $DemoUrl = if ($env:LENS_DEMO_URL) { $env:LENS_DEMO_URL } else { "https://github.com/VarunOjha/focus-lens/releases/download/demo-data-v1" }
-$DemoFiles = @("aws-2024-09.parquet", "microsoft-2024-09.parquet", "oracle-2024-09.parquet", "google-cloud-2024-03.parquet")
+$DemoFiles = @("focus-sample-1.0.parquet")
 $MinMemoryMb = 2500
 $Commands = @("start", "stop", "restart", "rebuild", "status", "logs", "reset", "demo", "test")
 $script:Runtime = $null
@@ -35,7 +35,7 @@ Usage: scripts\lens.ps1 <command>
   status    Show whether FOCUS Lens is running and what is loaded
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample FOCUS files into the data folder, then start
+  demo      Download the sample FOCUS file into the data folder, then start
   test      Run the backend tests inside the image
   help      Show this message
 

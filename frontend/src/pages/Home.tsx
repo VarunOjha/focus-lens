@@ -1,8 +1,7 @@
-import { ArrowRight, FolderOpen, Layers, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, FileText, Layers, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Sparkline } from "../charts/small";
-import { Async, Empty, Meter, SeverityPill, Spinner } from "../components/ui";
+import { Async, Empty, SeverityPill, Spinner } from "../components/ui";
 import { useApi, type FileCard } from "../lib/api";
 import { bytes, count, day, money } from "../lib/format";
 import { viewHref } from "../lib/route";
@@ -36,13 +35,12 @@ export function Home() {
       {({ files }) => {
         const ready = files.filter((file) => file.status === "ready");
         return (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
             <div data-ref="HM-01" className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Files</h1>
+                <h1 className="text-2xl font-semibold tracking-tight">Your FOCUS files</h1>
                 <p className="mt-1 text-sm text-muted">
-                  {count(files.length)} Parquet file{files.length === 1 ? "" : "s"} in the data folder
-                  {ready.length ? `, ${ready.length} ready to explore` : ""}.
+                  Every Parquet file in the data folder. Click a file to open its dashboard.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -53,18 +51,17 @@ export function Home() {
               </div>
             </div>
 
-            {files.length === 0 && (
+            {files.length === 0 ? (
               <Empty title="No files yet">
                 Put FOCUS Parquet files in the <span className="num">data</span> folder next to the start script, then press
                 Rescan folder. To try the sample data, run <span className="num">scripts/lens.sh demo</span>.
               </Empty>
+            ) : (
+              <ul data-ref="HM-03" className="card divide-y divide-hair">
+                {files.map((file) => <FileRow key={file.id} file={file} />)}
+                {ready.length > 1 && <CombinedRow files={ready} />}
+              </ul>
             )}
-
-            {ready.length > 1 && <WorkspaceCard files={ready} />}
-
-            <div data-ref="HM-04" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {files.map((file) => <FileTile key={file.id} file={file} />)}
-            </div>
           </div>
         );
       }}
@@ -72,93 +69,77 @@ export function Home() {
   );
 }
 
-function WorkspaceCard({ files }: { files: FileCard[] }) {
-  const providers = [...new Set(files.flatMap((file) => file.providers.map((p) => p.name)))].sort();
-  const rows = files.reduce((sum, file) => sum + (file.row_count ?? 0), 0);
-  return (
-    <a data-ref="HM-03" href={viewHref("all", "pulse")}
-       className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-ink bg-surface px-5 py-4 shadow-flat transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5">
-      <div className="flex items-center gap-4">
-        <Layers size={22} aria-hidden />
-        <div>
-          <div className="chrome text-ink">All files</div>
-          <div className="mt-1 text-sm text-muted">
-            {files.length} files combined · {providers.join(", ")} · {count(rows)} rows
-          </div>
-        </div>
-      </div>
-      <span className="chrome flex items-center gap-1 text-ink">Open workspace <ArrowRight size={12} aria-hidden /></span>
-    </a>
-  );
-}
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-5 py-4";
+const LINK = `${ROW} group transition-colors hover:bg-well`;
 
-function FileTile({ file }: { file: FileCard }) {
-  const open = file.status === "ready" || file.status === "rejected";
-  const href = viewHref(String(file.id), file.status === "ready" ? "pulse" : "health");
+function Row(props: { href?: string; icon: ReactNode; name: string; detail: ReactNode; aside: ReactNode }) {
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <FolderOpen size={15} className="shrink-0 text-muted" aria-hidden />
-          <span className="truncate font-mono text-[13px] font-medium" title={file.name}>{file.name}</span>
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="shrink-0 text-muted">{props.icon}</span>
+        <div className="min-w-0">
+          <div className="truncate font-mono text-[15px] font-medium" title={props.name}>{props.name}</div>
+          <div className="mt-1 text-[13px] text-muted">{props.detail}</div>
         </div>
-        <StatusChip file={file} />
       </div>
-      {file.status === "ready" && <ReadyBody file={file} />}
-      {(file.status === "pending" || file.status === "loading") && (
-        <div className="mt-6 flex flex-col gap-2">
-          <Spinner label={file.step ?? "Waiting"} />
-          <span className="text-xs text-faint">{bytes(file.size_bytes)}</span>
-        </div>
-      )}
-      {file.status === "rejected" && (
-        <p className="mt-4 text-[13px] text-muted">
-          Not loaded: {file.error}. Open to see which core columns failed.
-        </p>
-      )}
-      {file.status === "failed" && <p className="mt-4 text-[13px] text-danger">{file.error}</p>}
+      <div className="flex items-center gap-5">
+        {props.aside}
+        {props.href && <ArrowRight size={16} className="text-faint transition-transform group-hover:translate-x-1 group-hover:text-ink" aria-hidden />}
+      </div>
     </>
   );
-  const className = "card block p-4 " + (open ? "transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-ink hover:shadow-flatSoft" : "");
-  return open ? <a href={href} className={className}>{body}</a> : <div className={className}>{body}</div>;
+  return <li>{props.href ? <a href={props.href} className={LINK}>{body}</a> : <div className={ROW}>{body}</div>}</li>;
 }
 
-function StatusChip({ file }: { file: FileCard }) {
-  if (file.status === "ready") return <span className="chip">FOCUS {file.focus_version}</span>;
-  if (file.status === "rejected") return <span className="chip border-danger text-danger">Rejected</span>;
-  if (file.status === "failed") return <span className="chip border-danger text-danger">Failed</span>;
-  return <span className="chip">{file.status === "loading" ? "Loading" : "Queued"}</span>;
-}
-
-function ReadyBody({ file }: { file: FileCard }) {
-  const currency = file.currencies[0] ?? "USD";
-  const billed = file.providers.reduce((sum, p) => sum + (p.billed ?? 0), 0);
-  const score = file.checks_total ? (file.checks_passed ?? 0) / file.checks_total : 0;
+function FileRow({ file }: { file: FileCard }) {
+  const icon = <FileText size={20} aria-hidden />;
+  if (file.status === "pending" || file.status === "loading") {
+    return <Row icon={icon} name={file.name} detail={`${bytes(file.size_bytes)} · not ready yet`} aside={<Spinner label={file.step ?? "Waiting"} />} />;
+  }
+  if (file.status === "failed") {
+    return <Row icon={icon} name={file.name} detail={<span className="text-danger">{file.error}</span>}
+                aside={<span className="chip border-danger text-danger">Failed</span>} />;
+  }
+  if (file.status === "rejected") {
+    return (
+      <Row href={viewHref(String(file.id), "health")} icon={icon} name={file.name}
+           detail={`Not loaded: ${file.error}. Open to see why.`}
+           aside={<span className="chip border-danger text-danger">Rejected</span>} />
+    );
+  }
+  const billed = file.providers.reduce((sum, provider) => sum + (provider.billed ?? 0), 0);
   return (
-    <>
-      <div className="mt-4 flex items-end justify-between gap-3">
-        <div>
-          <div className="num text-2xl font-medium leading-none">{money(billed, currency)}</div>
-          <div className="mt-1.5 text-xs text-muted">
-            billed · {day(file.period_start!)} – {day(file.period_end!, true)}
-          </div>
-        </div>
-        <Sparkline values={file.spark} />
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {file.providers.map((provider) => <span key={provider.name} className="chip">{provider.name}</span>)}
-        <span className="chip">{count(file.row_count)} rows</span>
-      </div>
-      <div className="mt-4 border-t border-hair pt-3">
-        <div className="flex items-center justify-between text-xs text-muted">
-          <span>{file.checks_passed} of {file.checks_total} checks passed</span>
-          <span className="flex gap-1.5">
+    <Row
+      href={viewHref(String(file.id), "pulse")}
+      icon={icon}
+      name={file.name}
+      detail={
+        <>
+          {file.providers.map((provider) => provider.name).join(", ")} · {day(file.period_start!)} – {day(file.period_end!, true)} ·{" "}
+          {count(file.row_count)} rows · FOCUS {file.focus_version}
+        </>
+      }
+      aside={
+        <>
+          <span className="hidden items-center gap-1.5 lg:flex">
             {file.issue_counts.error ? <SeverityPill severity="error" count={file.issue_counts.error} /> : null}
             {file.issue_counts.warning ? <SeverityPill severity="warning" count={file.issue_counts.warning} /> : null}
           </span>
-        </div>
-        <div className="mt-2"><Meter share={score} tone={file.issue_counts.error ? "warn" : "good"} /></div>
-      </div>
-    </>
+          <span className="text-right">
+            <span className="num block text-lg font-medium leading-none">{money(billed, file.currencies[0] ?? "USD")}</span>
+            <span className="chrome mt-1 block">billed</span>
+          </span>
+        </>
+      }
+    />
+  );
+}
+
+function CombinedRow({ files }: { files: FileCard[] }) {
+  const rows = files.reduce((sum, file) => sum + (file.row_count ?? 0), 0);
+  return (
+    <Row href={viewHref("all", "pulse")} icon={<Layers size={20} aria-hidden />} name="All files combined"
+         detail={`One dashboard across the ${files.length} loaded files · ${count(rows)} rows`}
+         aside={<span className="chip">Combined</span>} />
   );
 }

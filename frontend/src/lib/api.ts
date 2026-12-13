@@ -108,6 +108,8 @@ export interface Filters {
   currency: string;
 }
 
+export const DEFAULT_RANGE = "30d";
+
 export const RANGES = [
   { id: "7d", label: "7D", days: 7 },
   { id: "30d", label: "30D", days: 30 },
@@ -118,7 +120,7 @@ export const RANGES = [
 /** Preset ranges count back from the last day of data, not from today. */
 export function readFilters(route: Extract<Route, { page: "view" }>, scope: ScopeInfo): Filters {
   const query = route.query;
-  const range = query.get("range") ?? "all";
+  const range = query.get("range") ?? DEFAULT_RANGE;
   const preset = RANGES.find((r) => r.id === range);
   let start = scope.first_day;
   let end = scope.last_day;

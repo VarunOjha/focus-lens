@@ -1,17 +1,5 @@
 import { percent } from "../lib/format";
 
-export function Sparkline({ values, width = 120, height = 28 }: { values: number[]; width?: number; height?: number }) {
-  if (values.length < 2) return <svg width={width} height={height} aria-hidden />;
-  const min = Math.min(...values);
-  const span = Math.max(...values) - min || 1;
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * width},${height - 2 - ((v - min) / span) * (height - 4)}`);
-  return (
-    <svg width={width} height={height} aria-hidden>
-      <polyline points={points.join(" ")} fill="none" stroke="rgb(var(--muted))" strokeWidth={1.5} strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export interface Part {
   key: string;
   value: number;

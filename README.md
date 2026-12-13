@@ -6,7 +6,7 @@ The only thing you need installed is Docker.
 FOCUS Lens checks each file against the FOCUS specification, loads it into a Postgres database inside the container, and
 serves a dashboard that also tells you which of its own numbers the data can support.
 
-![Pulse segment for four files combined](docs/screenshots/pulse.png)
+![Pulse segment for the FOCUS sample file](docs/screenshots/pulse.png)
 
 ## Quick start
 
@@ -28,7 +28,7 @@ the background; the page shows progress per file.
 | `status` | Show whether it is running and the state of each file |
 | `logs` | Follow the application log |
 | `reset` | Delete all loaded data so every file loads again |
-| `demo` | Download sample FOCUS files into `data/`, then start |
+| `demo` | Download the sample FOCUS file into `data/`, then start |
 | `test` | Run the backend tests inside the image |
 
 The scripts check for what they need (a container runtime that is running, the data folder, a free port) and say what is
@@ -56,7 +56,10 @@ weakens, so the other segments show a caution where a number rests on unreliable
 
 ## The dashboard
 
-Open one file, or **All files** to combine every loaded file.
+The home page lists every Parquet file in the data folder. Click a file to open its dashboard. When two or more files are
+loaded, an extra row opens one dashboard across all of them.
+
+![Home page listing the files](docs/screenshots/home.png)
 
 | Segment | Question it answers |
 |---|---|
@@ -113,15 +116,15 @@ docker exec -it focus-lens psql -U lens -d lens
 | Currencies | Costs are never converted or added across currencies; pick one in the filter bar. |
 | Multi-day charges | A charge is counted on the day its charge period starts. |
 | Resources and tags | The 300 costliest resources and the 200 largest values per tag key are kept per file. |
-| Overlapping files | Two files holding the same charges are counted twice in **All files**; the app warns when providers and dates overlap. |
-| Demo command | Needs the sample files published as release assets; until then, add your own files. |
+| Overlapping files | Two files holding the same charges are counted twice in the combined dashboard; the app warns when providers and dates overlap. |
+| Demo command | Needs the sample file published as a release asset; until then, add your own files. |
 | Windows | `scripts/lens.ps1` mirrors `lens.sh` but has not yet been run on Windows. |
 
 ## Sample data
 
 The screenshots use the [FOCUS Sample Data](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS-Sample-Data) (FOCUS 1.0),
-published by the FinOps Foundation under CC BY 4.0, split into one file per provider. FOCUS Lens flags that file's own
-quirks, including `EffectiveCost` rounded to whole dollars for AWS and Oracle.
+published by the FinOps Foundation under CC BY 4.0, converted from CSV to a single Parquet file. FOCUS Lens flags that
+file's own quirks, including `EffectiveCost` rounded to whole dollars for AWS and Oracle.
 
 ## License
 

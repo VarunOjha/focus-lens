@@ -10,7 +10,7 @@ VOLUME="focus-lens-pgdata"
 PORT="${LENS_PORT:-8642}"
 DATA_DIR="${LENS_DATA_DIR:-$ROOT/data}"
 DEMO_URL="${LENS_DEMO_URL:-https://github.com/VarunOjha/focus-lens/releases/download/demo-data-v1}"
-DEMO_FILES="aws-2024-09.parquet microsoft-2024-09.parquet oracle-2024-09.parquet google-cloud-2024-03.parquet"
+DEMO_FILES="focus-sample-1.0.parquet"
 MIN_MEMORY_MB=2500
 RUNTIME=""
 
@@ -28,7 +28,7 @@ Usage: scripts/lens.sh <command>
   status    Show whether FOCUS Lens is running and what is loaded
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample FOCUS files into the data folder, then start
+  demo      Download the sample FOCUS file into the data folder, then start
   test      Run the backend tests inside the image
   help      Show this message
 
