@@ -14,7 +14,7 @@ $DemoUrl = if ($env:LENS_DEMO_URL) { $env:LENS_DEMO_URL } else { "https://github
 $DemoDataset = "focus-sample-1.0"
 $DemoFiles = @("focus-sample-1.0.parquet")
 $MinMemoryMb = 2500
-$Commands = @("start", "stop", "restart", "rebuild", "status", "logs", "reset", "demo", "test")
+$Commands = @("start", "stop", "restart", "rebuild", "status", "logs", "reset", "samples", "demo", "test")
 $script:Runtime = $null
 
 function Say([string]$Message) { Write-Host "focus-lens: $Message" }
@@ -36,7 +36,8 @@ Usage: scripts\lens.ps1 <command>
   status    Show whether FOCUS Lens is running and each file's state
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample dataset into the data folder, then start
+  samples   Copy the bundled sample datasets into the data folder, then start
+  demo      Like samples, and also download the large FOCUS sample (214 MB)
   test      Run the backend tests inside the image
   help      Show this message
 
@@ -151,7 +152,9 @@ function Start-Lens {
     Test-Memory
     Test-DataDir
     if (Test-Running) {
-        Say "already running at http://localhost:$Port"
+        $rescan = "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8080/api/rescan', method='POST'), timeout=5)"
+        Invoke-Quiet @("exec", $Container, "/opt/venv/bin/python", "-c", $rescan) | Out-Null
+        Say "already running at http://localhost:$Port; rescanning the data folder for new files"
         return
     }
     Invoke-Quiet @("rm", "-f", $Container) | Out-Null
@@ -191,7 +194,26 @@ function Reset-Lens {
     Say "loaded data deleted; run 'scripts\lens.ps1 start' to load the files again"
 }
 
+function Copy-Samples {
+    $samples = Join-Path $Root "samples"
+    if (-not (Test-Path -LiteralPath $samples -PathType Container)) {
+        Fail "The samples folder is missing from $Root. Run this script from a complete checkout."
+    }
+    if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
+    foreach ($source in Get-ChildItem -LiteralPath $samples -Directory) {
+        $target = Join-Path $DataDir $source.Name
+        if (Test-Path -LiteralPath $target) {
+            Say "$($source.Name) already present"
+            continue
+        }
+        New-Item -ItemType Directory -Path $target | Out-Null
+        Copy-Item -Path (Join-Path $source.FullName "*.parquet") -Destination $target
+        Say "added sample dataset $($source.Name)"
+    }
+}
+
 function Get-Demo {
+    Copy-Samples
     $folder = Join-Path $DataDir $DemoDataset
     if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     foreach ($file in $DemoFiles) {
@@ -236,6 +258,7 @@ switch ($Command) {
     "status"  { Show-Status }
     "logs"    { if (-not (Test-Running)) { Fail "FOCUS Lens is not running." }; & $script:Runtime logs -f $Container }
     "reset"   { Reset-Lens }
+    "samples" { Copy-Samples; Start-Lens }
     "demo"    { Get-Demo }
     "test"    { Invoke-Tests }
 }

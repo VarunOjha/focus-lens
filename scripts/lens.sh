@@ -29,7 +29,8 @@ Usage: scripts/lens.sh <command>
   status    Show whether FOCUS Lens is running and each file's state
   logs      Follow the application log
   reset     Delete all loaded data so every file is loaded again on next start
-  demo      Download the sample dataset into the data folder, then start
+  samples   Copy the bundled sample datasets into the data folder, then start
+  demo      Like samples, and also download the large FOCUS sample (214 MB)
   test      Run the backend tests inside the image
   help      Show this message
 
@@ -120,7 +121,10 @@ start() {
     check_memory
     check_data_dir
     if is_running; then
-        say "already running at http://localhost:$PORT"
+        "$RUNTIME" exec "$CONTAINER" /opt/venv/bin/python -c \
+            "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8080/api/rescan', method='POST'), timeout=5)" \
+            >/dev/null 2>&1 || true
+        say "already running at http://localhost:$PORT; rescanning the data folder for new files"
         return 0
     fi
     "$RUNTIME" rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -160,7 +164,23 @@ reset() {
     say "loaded data deleted; run 'scripts/lens.sh start' to load the files again"
 }
 
+copy_samples() {
+    [ -d "$ROOT/samples" ] || fail "The samples folder is missing from $ROOT. Run this script from a complete checkout."
+    mkdir -p "$DATA_DIR" || fail "Could not create $DATA_DIR"
+    local source name
+    for source in "$ROOT"/samples/*/; do
+        name="$(basename "$source")"
+        if [ -d "$DATA_DIR/$name" ]; then
+            say "$name already present"
+            continue
+        fi
+        mkdir -p "$DATA_DIR/$name" && cp "$source"*.parquet "$DATA_DIR/$name/" || fail "Could not copy $name into $DATA_DIR"
+        say "added sample dataset $name"
+    done
+}
+
 demo() {
+    copy_samples
     command -v curl >/dev/null 2>&1 || fail "curl is needed to download the demo files." "Install curl, or download the files by hand from $DEMO_URL"
     local folder="$DATA_DIR/$DEMO_DATASET" file
     mkdir -p "$folder" || fail "Could not create $folder"
@@ -187,7 +207,7 @@ run_tests() {
 command="${1:-help}"
 case "$command" in
     help|-h|--help) usage; exit 0 ;;
-    start|stop|restart|rebuild|status|logs|reset|demo|test) ;;
+    start|stop|restart|rebuild|status|logs|reset|samples|demo|test) ;;
     *) usage >&2; fail "Unknown command: $command" ;;
 esac
 
@@ -200,6 +220,7 @@ case "$command" in
     status)  status ;;
     logs)    is_running || fail "FOCUS Lens is not running."; "$RUNTIME" logs -f "$CONTAINER" ;;
     reset)   reset ;;
+    samples) copy_samples; start ;;
     demo)    demo ;;
     test)    run_tests ;;
 esac

@@ -17,8 +17,13 @@ jobs:
       - name: Run backend tests
         run: docker run --rm --entrypoint /opt/venv/bin/python focus-lens -m pytest -q /app/tests
 
-      - name: Start with the launcher and check it responds
+      - name: Load the bundled sample datasets with the launcher
         run: |
-          scripts/lens.sh start
+          scripts/lens.sh samples
+          settled() { docker exec focus-lens psql -U lens -d lens -Atc "SELECT count(*) FROM lens.files WHERE status IN ('ready', 'rejected', 'failed')"; }
+          for attempt in $(seq 1 90); do [ "$(settled)" = "9" ] && break; sleep 2; done
           scripts/lens.sh status
+          count() { docker exec focus-lens psql -U lens -d lens -Atc "SELECT count(*) FROM lens.files WHERE status = '$1'"; }
+          test "$(count ready)" = "8"
+          test "$(count rejected)" = "1"
           scripts/lens.sh stop

@@ -11,12 +11,14 @@ no AI service is involved at any point.
 
 ## Quick start
 
-Try it with the public FOCUS sample (downloads 214 MB, 5.5 million rows):
+Try it with the sample datasets that ship in the repository:
 
 ```bash
 git clone https://github.com/VarunOjha/focus-lens && cd focus-lens
-scripts/lens.sh demo             # Windows PowerShell: scripts\lens.ps1 demo
+scripts/lens.sh samples          # Windows PowerShell: scripts\lens.ps1 samples
 ```
+
+`scripts/lens.sh demo` does the same and also downloads the official FOCUS sample (214 MB, 5.5 million rows).
 
 Or use your own FOCUS exports:
 
@@ -53,7 +55,8 @@ not changed is never processed again; adding a file to a dataset loads only that
 | `status` | Show whether it is running, and each file's state and processing time |
 | `logs` | Follow the application log |
 | `reset` | Delete all loaded data so every file loads again |
-| `demo` | Download the sample dataset into `data/`, then start |
+| `samples` | Copy the bundled sample datasets into `data/`, then start |
+| `demo` | Like `samples`, and also download the large FOCUS sample (214 MB) |
 | `test` | Run the backend tests inside the image |
 
 The scripts check for what they need (a container runtime that is running, the data folder, a free port) and say what is
@@ -167,6 +170,10 @@ Changing the checks or the tables? Raise `SCHEMA_VERSION` in `backend/lens/db.py
 | Windows | `scripts/lens.ps1` mirrors `lens.sh` but has not yet been run on Windows. |
 
 ## Sample data
+
+Four small datasets ship in [`samples/`](samples/README.md): a real Microsoft demo export, synthetic FOCUS 1.2 and 1.3
+files for three providers, and a deliberately messy merged file. Their sources and licences are listed there.
+
 
 The screenshots use the [FOCUS Sample Data](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS-Sample-Data) (FOCUS 1.0),
 published by the FinOps Foundation under CC BY 4.0, converted from CSV to a single Parquet file. The `demo` command
