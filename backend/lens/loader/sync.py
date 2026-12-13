@@ -41,10 +41,31 @@ def drop_file(file_row: dict) -> None:
     db.execute("DELETE FROM lens.files WHERE id = %s", (file_row["id"],))
 
 
+def dataset_files() -> dict[str, tuple[Path, str]]:
+    """Map each Parquet file's relative path to (path, dataset name).
+
+    A folder in the data folder is a dataset holding every Parquet file below it.
+    A Parquet file directly in the data folder is a dataset of its own.
+    """
+    found: dict[str, tuple[Path, str]] = {}
+    for entry in sorted(config.DATA_DIR.iterdir()):
+        if entry.name.startswith("."):
+            continue
+        if entry.is_dir():
+            for path in sorted(entry.rglob("*.parquet")):
+                if path.is_file():
+                    found[path.relative_to(config.DATA_DIR).as_posix()] = (path, entry.name)
+        elif entry.is_file() and entry.suffix == ".parquet":
+            found[entry.name] = (entry, entry.stem)
+    return found
+
+
 def discover() -> list[int]:
-    """Register new and changed files, forget deleted ones. Returns ids to load."""
-    by_size = sorted(config.DATA_DIR.glob("*.parquet"), key=lambda p: p.stat().st_size)
-    on_disk = {p.name: p for p in by_size if p.is_file()}
+    """Register new and changed files, forget deleted ones. Returns ids to load.
+
+    A file whose checksum is unchanged is never loaded again.
+    """
+    on_disk = dict(sorted(dataset_files().items(), key=lambda item: item[1][0].stat().st_size))
     known = {row["name"]: row for row in db.query("SELECT * FROM lens.files")}
     for name, row in known.items():
         if name not in on_disk:
@@ -52,7 +73,7 @@ def discover() -> list[int]:
             drop_file(row)
 
     pending = []
-    for name, path in on_disk.items():
+    for name, (path, dataset) in on_disk.items():
         row = known.get(name)
         size = path.stat().st_size
         digest = checksum(path)
@@ -61,9 +82,9 @@ def discover() -> list[int]:
         if row:
             drop_file(row)
         created = db.query(
-            "INSERT INTO lens.files (name, size_bytes, checksum, status, step) "
-            "VALUES (%s, %s, %s, 'pending', 'Waiting') RETURNING id",
-            (name, size, digest),
+            "INSERT INTO lens.files (dataset, name, size_bytes, checksum, status, step) "
+            "VALUES (%s, %s, %s, %s, 'pending', 'Waiting') RETURNING id",
+            (dataset, name, size, digest),
         )
         pending.append(created[0]["id"])
     return pending
@@ -78,9 +99,9 @@ def save_report(file_id: int, report: checks.Report) -> None:
             connection.execute(
                 """
                 INSERT INTO lens.issues (file_id, rule_id, category, severity, column_name, provider, title, detail,
-                                         affected_rows, total_rows, examples, affects)
+                                         expected, affected_rows, total_rows, examples, affects)
                 VALUES (%(file_id)s, %(rule_id)s, %(category)s, %(severity)s, %(column_name)s, %(provider)s, %(title)s,
-                        %(detail)s, %(affected_rows)s, %(total_rows)s, %(examples)s, %(affects)s)
+                        %(detail)s, %(expected)s, %(affected_rows)s, %(total_rows)s, %(examples)s, %(affects)s)
                 """,
                 row,
             )
@@ -106,7 +127,8 @@ def load_file(file_id: int) -> None:
         except duckdb.Error:
             unreadable = checks.Report(version="")
             unreadable.add(checks.Issue("file-unreadable", checks.CONFORMANCE, checks.BLOCKER, "Not a readable Parquet file",
-                                        "The file could not be opened as Parquet. It may be truncated or in another format."))
+                                        "The file could not be opened as Parquet. It may be truncated or in another format.",
+                                        expected="A complete Apache Parquet file."))
             save_report(file_id, unreadable)
             set_state(file_id, status="rejected", step=None, focus_version=None, error="Not a readable Parquet file")
             return

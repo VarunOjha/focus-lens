@@ -176,7 +176,7 @@ function Show-Status {
         return
     }
     Say "running at http://localhost:$Port"
-    & $script:Runtime exec $Container psql -U lens -d lens -c "SELECT name AS file, status, coalesce(step, error, '') AS detail, row_count AS rows FROM lens.files ORDER BY name"
+    & $script:Runtime exec $Container psql -U lens -d lens -c "SELECT dataset, name AS file, status, coalesce(step, error, '') AS detail, row_count AS rows, to_char(loaded_at, 'YYYY-MM-DD HH24:MI') AS loaded FROM lens.files ORDER BY dataset, name"
 }
 
 function Reset-Lens {

@@ -23,5 +23,18 @@ def execute(sql: str, params: dict | tuple | None = None) -> None:
         connection.execute(sql, params)
 
 
+# Postgres only caches what is in the data folder, so a schema change drops and reloads it.
+SCHEMA_VERSION = 2
+
+
 def migrate() -> None:
+    execute("CREATE SCHEMA IF NOT EXISTS lens")
+    execute("CREATE TABLE IF NOT EXISTS lens.meta (schema_version integer NOT NULL)")
+    stored = query("SELECT schema_version FROM lens.meta")
+    if not stored or stored[0]["schema_version"] != SCHEMA_VERSION:
+        execute("DROP SCHEMA IF EXISTS raw CASCADE")
+        execute("DROP SCHEMA lens CASCADE")
+        execute("CREATE SCHEMA lens")
+        execute("CREATE TABLE lens.meta (schema_version integer NOT NULL)")
+        execute("INSERT INTO lens.meta VALUES (%s)", (SCHEMA_VERSION,))
     execute(Path(__file__).with_name("schema.sql").read_text())

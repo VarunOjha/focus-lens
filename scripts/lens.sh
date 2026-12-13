@@ -147,7 +147,7 @@ status() {
     fi
     say "running at http://localhost:$PORT"
     "$RUNTIME" exec "$CONTAINER" psql -U lens -d lens -c \
-        "SELECT name AS file, status, coalesce(step, error, '') AS detail, row_count AS rows FROM lens.files ORDER BY name"
+        "SELECT dataset, name AS file, status, coalesce(step, error, '') AS detail, row_count AS rows, to_char(loaded_at, 'YYYY-MM-DD HH24:MI') AS loaded FROM lens.files ORDER BY dataset, name"
 }
 
 reset() {

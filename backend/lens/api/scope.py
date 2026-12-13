@@ -33,28 +33,26 @@ class Scope:
         return (self.end - self.start).days + 1
 
 
-def ready_files(selection: str) -> list[dict]:
-    rows = db.query("SELECT * FROM lens.files WHERE status = 'ready' ORDER BY name")
-    if selection != "all":
-        try:
-            wanted = {int(part) for part in selection.split(",")}
-        except ValueError:
-            raise HTTPException(400, "files must be 'all' or a comma-separated list of ids") from None
-        rows = [row for row in rows if row["id"] in wanted]
+def ready_files(dataset: str | None) -> list[dict]:
+    """Loaded files of one dataset, or of every dataset when none is named."""
+    rows = db.query(
+        "SELECT * FROM lens.files WHERE status = 'ready' AND (%(dataset)s::text IS NULL OR dataset = %(dataset)s) ORDER BY name",
+        {"dataset": dataset},
+    )
     if not rows:
-        raise HTTPException(404, "No loaded file matches this selection")
+        raise HTTPException(404, "No loaded data matches this selection")
     return rows
 
 
 def resolve(
-    files: str = Query("all"),
+    dataset: str | None = Query(None),
     start: date | None = None,
     end: date | None = None,
     providers: str | None = None,
     currency: str | None = None,
     metric: str = "billed",
 ) -> Scope:
-    rows = ready_files(files)
+    rows = ready_files(dataset)
     if metric not in METRICS:
         raise HTTPException(400, f"metric must be one of {', '.join(METRICS)}")
     currencies = [c for row in rows for c in row["currencies"]]

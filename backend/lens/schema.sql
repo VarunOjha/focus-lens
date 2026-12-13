@@ -1,8 +1,11 @@
 CREATE SCHEMA IF NOT EXISTS lens;
 CREATE SCHEMA IF NOT EXISTS raw;
 
+-- A dataset is a folder of Parquet files in the data folder (or one loose file).
+-- `name` is the file's path relative to the data folder.
 CREATE TABLE IF NOT EXISTS lens.files (
     id             serial PRIMARY KEY,
+    dataset        text NOT NULL,
     name           text NOT NULL UNIQUE,
     table_name     text,
     size_bytes     bigint NOT NULL,
@@ -34,11 +37,13 @@ CREATE TABLE IF NOT EXISTS lens.issues (
     provider       text,
     title          text NOT NULL,
     detail         text NOT NULL,
+    expected       text,
     affected_rows  bigint,
     total_rows     bigint,
     examples       jsonb NOT NULL DEFAULT '[]',
     affects        jsonb NOT NULL DEFAULT '[]'
 );
+CREATE INDEX IF NOT EXISTS files_dataset ON lens.files (dataset);
 CREATE INDEX IF NOT EXISTS issues_file ON lens.issues (file_id);
 
 CREATE TABLE IF NOT EXISTS lens.daily (

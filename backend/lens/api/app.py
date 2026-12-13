@@ -35,9 +35,9 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/api/files")
-def files():
-    return {"files": queries.file_cards(), "loading": sync.is_running(), "data_dir": str(config.DATA_DIR)}
+@app.get("/api/datasets")
+def datasets():
+    return {"datasets": queries.datasets(), "loading": sync.is_running()}
 
 
 @app.post("/api/rescan")
@@ -47,8 +47,8 @@ def rescan():
 
 
 @app.get("/api/scope")
-def scope_info(scope: Scope = Depends(resolve), files: str = Query("all")):
-    return queries.scope_info(scope, ready_files(files))
+def scope_info(scope: Scope = Depends(resolve), dataset: str | None = Query(None)):
+    return queries.scope_info(scope, ready_files(dataset))
 
 
 @app.get("/api/pulse")
@@ -103,13 +103,17 @@ def anomaly_series(
 
 
 @app.get("/api/file-health")
-def file_health(files: str = Query("all")):
-    if files == "all":
-        rows = db.query("SELECT * FROM lens.files WHERE status IN ('ready', 'rejected') ORDER BY name")
-    else:
-        rows = db.query("SELECT * FROM lens.files WHERE id = ANY(%s) ORDER BY name", ([int(p) for p in files.split(",")],))
+def file_health(dataset: str | None = Query(None)):
+    rows = db.query(
+        """
+        SELECT * FROM lens.files
+        WHERE status IN ('ready', 'rejected') AND (%(dataset)s::text IS NULL OR dataset = %(dataset)s)
+        ORDER BY name
+        """,
+        {"dataset": dataset},
+    )
     if not rows:
-        raise HTTPException(404, "No such file")
+        raise HTTPException(404, "No such dataset")
     return queries.file_health(rows)
 
 

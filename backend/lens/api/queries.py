@@ -18,7 +18,7 @@ def anomaly_metric(scope: Scope) -> str:
 def scope_info(scope: Scope, files: list[dict]) -> dict:
     issues = db.query(
         f"""
-        SELECT file_id, rule_id, severity, provider, title, detail, affects
+        SELECT file_id, rule_id, severity, provider, title, detail, expected, affects
         FROM lens.issues
         WHERE file_id = ANY(%s) AND affects <> '[]'
         ORDER BY {SEVERITY_ORDER}
@@ -33,7 +33,7 @@ def scope_info(scope: Scope, files: list[dict]) -> dict:
             seen["last_day"] = max(seen["last_day"], p["last_day"])
     capabilities = {key: any(row["capabilities"].get(key) for row in files) for key in files[0]["capabilities"]}
     return {
-        "files": [{"id": r["id"], "name": r["name"], "focus_version": r["focus_version"]} for r in files],
+        "files": [{"id": r["id"], "name": r["name"], "dataset": r["dataset"], "focus_version": r["focus_version"]} for r in files],
         "first_day": min(r["period_start"] for r in files),
         "last_day": max(r["period_end"] for r in files),
         "providers": sorted(providers.values(), key=lambda p: p["name"]),
@@ -170,7 +170,7 @@ def owners(scope: Scope) -> dict:
         f"""
         SELECT provider, resource_id, max(resource_name) AS resource_name, max(resource_type) AS resource_type,
                max(service_name) AS service_name, sum({m}) AS value, count(DISTINCT charge_date) AS days
-        FROM lens.resource_daily WHERE {WHERE} GROUP BY 1, 2 ORDER BY sum({m}) DESC NULLS LAST LIMIT 15
+        FROM lens.resource_daily WHERE {WHERE} GROUP BY 1, 2 ORDER BY sum({m}) DESC NULLS LAST LIMIT 100
         """,
         scope.params,
     )
@@ -271,15 +271,36 @@ def anomaly_series(file_id: int, provider: str, service_name: str | None, sub_ac
     return rows
 
 
-def file_cards() -> list[dict]:
-    files = db.query("SELECT * FROM lens.files ORDER BY name")
+def datasets() -> list[dict]:
+    """One entry per dataset with its files and what they hold in total."""
+    files = db.query("SELECT * FROM lens.files ORDER BY dataset, name")
     counts = db.query("SELECT file_id, severity, count(*) AS count FROM lens.issues GROUP BY 1, 2")
-    sparks = db.query("SELECT file_id, charge_date AS day, sum(billed) AS value FROM lens.daily GROUP BY 1, 2 ORDER BY 1, 2")
+    grouped: dict[str, dict] = {}
     for row in files:
-        row["issue_counts"] = {c["severity"]: c["count"] for c in counts if c["file_id"] == row["id"]}
-        row["spark"] = [s["value"] for s in sparks if s["file_id"] == row["id"]]
-        row.pop("columns")
-    return files
+        entry = grouped.setdefault(row["dataset"], {"name": row["dataset"], "files": [], "providers": {}, "issue_counts": {}})
+        entry["files"].append({key: row[key] for key in (
+            "id", "name", "status", "step", "error", "size_bytes", "focus_version", "row_count", "load_seconds", "loaded_at",
+            "period_start", "period_end")})
+        for count in counts:
+            if count["file_id"] == row["id"]:
+                entry["issue_counts"][count["severity"]] = entry["issue_counts"].get(count["severity"], 0) + count["count"]
+        if row["status"] != "ready":
+            continue
+        entry.setdefault("currencies", []).extend(c for c in row["currencies"] if c not in entry.get("currencies", []))
+        for provider in row["providers"]:
+            total = entry["providers"].setdefault(provider["name"], {"name": provider["name"], "billed": 0.0})
+            total["billed"] += provider["billed"] or 0
+    for entry in grouped.values():
+        ready = [f for f in entry["files"] if f["status"] == "ready"]
+        busy = any(f["status"] in ("pending", "loading") for f in entry["files"])
+        entry["status"] = "loading" if busy else "ready" if ready else "rejected"
+        entry["providers"] = list(entry["providers"].values())
+        entry["currencies"] = entry.get("currencies", [])
+        entry["row_count"] = sum(f["row_count"] or 0 for f in ready)
+        entry["first_day"] = min((f["period_start"] for f in ready), default=None)
+        entry["last_day"] = max((f["period_end"] for f in ready), default=None)
+        entry["versions"] = sorted({f["focus_version"] for f in ready if f["focus_version"]})
+    return list(grouped.values())
 
 
 def file_health(files: list[dict]) -> dict:
